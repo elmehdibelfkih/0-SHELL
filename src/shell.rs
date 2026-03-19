@@ -26,8 +26,7 @@ impl Shell {
         } else {
             None
         };
-        let prompt = Prompt::new();
-        let repl = Repl::new(prompt);
+        let repl = Repl::new();
         let job_control = JobControl::new();
         let env = Env::new();
 

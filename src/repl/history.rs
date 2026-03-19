@@ -24,4 +24,17 @@ impl History {
             None
         }
     }
+
+    pub fn get_next(&mut self) -> Option<String> {
+        if self.current_index < self.entries.len() {
+            self.current_index += 1;
+            if self.current_index < self.entries.len() {
+                Some(self.entries[self.current_index].clone())
+            } else {
+                None // Indicates we've moved past the last entry
+            }
+        } else {
+            None
+        }
+    }
 }
