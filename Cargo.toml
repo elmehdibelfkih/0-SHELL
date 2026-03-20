@@ -6,4 +6,5 @@ edition = "2024"
 [dependencies]
 libc = "0.2"
 atty = "0.2"
+git2 = "0.20.4"
 

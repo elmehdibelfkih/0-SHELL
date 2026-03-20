@@ -2,14 +2,14 @@ use crate::repl::history::History;
 use crate::repl::prompt::Prompt;
 use std::io::{self, Read, Write};
 
-pub enum InputEvent {
-    Line(String),
-    ArrowUp,
-    ArrowDown,
-    Tab,
-    CtrlC,
-    CtrlD,
-}
+// pub enum InputEvent {
+//     Line(String),
+//     ArrowUp,
+//     ArrowDown,
+//     Tab,
+//     CtrlC,
+//     CtrlD,
+// }
 
 pub struct LineReader {
     buffer: String,
@@ -24,12 +24,12 @@ impl LineReader {
         }
     }
 
-    fn redraw(&self, prompt_text: &str) -> io::Result<()> {
+    fn redraw(&self, prompt_text: &str, prompt_visible_len: usize) -> io::Result<()> {
         let mut stdout = io::stdout();
 
         write!(stdout, "\r\x1b[K{}{}", prompt_text, self.buffer)?;
 
-        let absolute_cursor = prompt_text.len() + self.cursor_pos;
+        let absolute_cursor = prompt_visible_len + self.cursor_pos;
         if absolute_cursor > 0 {
             write!(stdout, "\r\x1b[{}C", absolute_cursor)?;
         } else {
@@ -43,9 +43,11 @@ impl LineReader {
         self.buffer.clear();
         self.cursor_pos = 0;
 
-        let prompt_text = prompt.render(); 
+        // Fetch the data once per loop
+        let prompt_text = prompt.render();
+        let prompt_visible_len = prompt.visible_len(); 
 
-        self.redraw(&prompt_text)?;
+        self.redraw(&prompt_text, prompt_visible_len)?;
 
         loop {
             let mut byte = [0; 1];
@@ -70,7 +72,7 @@ impl LineReader {
                     if self.cursor_pos > 0 {
                         self.buffer.remove(self.cursor_pos - 1);
                         self.cursor_pos -= 1;
-                        self.redraw(&prompt_text)?;
+                        self.redraw(&prompt_text, prompt_visible_len)?;
                     }
                 }
                 27 => {
@@ -80,20 +82,20 @@ impl LineReader {
                             b'C' => {
                                 if self.cursor_pos < self.buffer.len() {
                                     self.cursor_pos += 1;
-                                    self.redraw(&prompt_text)?;
+                                    self.redraw(&prompt_text, prompt_visible_len)?;
                                 }
                             }
                             b'D' => {
                                 if self.cursor_pos > 0 {
                                     self.cursor_pos -= 1;
-                                    self.redraw(&prompt_text)?;
+                                    self.redraw(&prompt_text, prompt_visible_len)?;
                                 }
                             }
                             b'A' => {
                                 if let Some(prev) = history.get_previous() {
                                     self.buffer = prev;
                                     self.cursor_pos = self.buffer.len();
-                                    self.redraw(&prompt_text)?;
+                                    self.redraw(&prompt_text, prompt_visible_len)?;
                                 }
                             }
                             b'B' => {
@@ -103,7 +105,7 @@ impl LineReader {
                                     self.buffer.clear();
                                 }
                                 self.cursor_pos = self.buffer.len();
-                                self.redraw(&prompt_text)?;
+                                self.redraw(&prompt_text, prompt_visible_len)?;
                             }
                             _ => {}
                         }
@@ -113,7 +115,7 @@ impl LineReader {
                     let c = byte[0] as char;
                     self.buffer.insert(self.cursor_pos, c);
                     self.cursor_pos += 1;
-                    self.redraw(&prompt_text)?;
+                    self.redraw(&prompt_text, prompt_visible_len)?;
                 }
                 _ => {}
             }
