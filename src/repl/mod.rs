@@ -1,4 +1,3 @@
-// In 0-SHELL/src/repl/mod.rs
 pub mod history;
 pub mod prompt;
 pub mod reader;
@@ -16,16 +15,15 @@ pub struct Repl {
 }
 
 impl Repl {
-    pub fn new() -> Self {
+    pub fn new(env: &Env) -> Self {
         Self {
             reader: LineReader::new(),
-            history: History::new(),
+            history: History::new(env),
             prompt: Prompt::new(),
         }
     }
 
     pub fn next_line(&mut self, env: &Env) -> io::Result<Option<String>> {
-        // Utilize split borrowing to pass both history and prompt
         self.reader
             .read_event(&mut self.history, &self.prompt, env)
     }

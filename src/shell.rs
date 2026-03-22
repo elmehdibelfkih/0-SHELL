@@ -3,7 +3,9 @@ use crate::job::JobControl;
 use crate::repl::Repl;
 use crate::sys::Terminal;
 use crate::util::env::Env;
-use std::io::{self, BufRead};
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+use std::path::Path;
 
 pub struct Shell {
     terminal: Option<Terminal>,
@@ -14,6 +16,12 @@ pub struct Shell {
 
 impl Shell {
     pub fn new() -> Self {
+        let mut env = Env::new();
+        let config_file = Path::new(env.get("HOME").unwrap_or(&".".to_string())).join(".zeroshrc");
+        if config_file.exists() {
+            Self::source_rc_file(&mut env, &config_file);
+        }
+
         let terminal = if atty::is(Stream::Stdin) {
             match Terminal::new() {
                 Ok(term) => Some(term),
@@ -25,9 +33,8 @@ impl Shell {
         } else {
             None
         };
-        let repl = Repl::new();
+        let repl = Repl::new(&env);
         let job_control = JobControl::new();
-        let env = Env::new();
 
         Shell {
             terminal,
@@ -37,9 +44,30 @@ impl Shell {
         }
     }
 
+    fn source_rc_file(env: &mut Env, path: &Path) {
+        let file = match File::open(path) {
+            Ok(file) => file,
+            Err(_) => return,
+        };
+
+        let reader = BufReader::new(file);
+        for line in reader.lines() {
+            if let Ok(line) = line {
+                let line = line.trim();
+                if line.starts_with("export ") {
+                    let parts: Vec<&str> = line[7..].splitn(2, '=').collect();
+                    if parts.len() == 2 {
+                        let key = parts[0];
+                        let value = parts[1].trim_matches('"');
+                        env.set(key, value.to_string());
+                    }
+                }
+            }
+        }
+    }
+
     pub fn run(&mut self) {
         if let Some(terminal) = &self.terminal {
-            // Interactive mode
             terminal.enable_raw_mode().expect("Failed to enable raw mode");
 
             loop {
@@ -49,28 +77,22 @@ impl Shell {
                             continue;
                         }
 
-                        // 1. Parse the input into an AST
-                        // let ast = Parser::new(&line).parse();
                         println!("Parsing not implemented. Input: {}", line);
 
-                        // 2. Execute the command
-                        // self.execute(ast);
                         println!("Execution not implemented.");
                     }
                     Ok(None) => {
-                        // Ctrl-D or end of input
                         break;
                     }
                     Err(e) => {
                         eprintln!("Error reading line: {}", e);
-                        break; // or continue, depending on desired behavior
+                        break;
                     }
                 }
             }
 
             terminal.restore().expect("Failed to restore terminal");
         } else {
-            // Non-interactive mode (e.g., from a pipe)
             let stdin = io::stdin();
             for line in stdin.lock().lines() {
                 let line = line.unwrap_or_default();
@@ -78,12 +100,7 @@ impl Shell {
                     continue;
                 }
                 
-                // 1. Parse the input into an AST
-                // let ast = Parser::new(&line).parse();
                 println!("(Non-interactive) Parsing not implemented. Input: {}", line.trim());
-
-                // 2. Execute the command
-                // self.execute(ast);
                 println!("(Non-interactive) Execution not implemented.");
             }
         }
