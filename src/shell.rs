@@ -1,3 +1,4 @@
+use crate::error::ShellError;
 use atty::Stream;
 use crate::job::JobControl;
 use crate::repl::Repl;
@@ -15,40 +16,31 @@ pub struct Shell {
 }
 
 impl Shell {
-    pub fn new() -> Self {
+    pub fn new() -> Result<Self, ShellError> {
         let mut env = Env::new();
         let config_file = Path::new(env.get("HOME").unwrap_or(&".".to_string())).join(".zeroshrc");
         if config_file.exists() {
-            Self::source_rc_file(&mut env, &config_file);
+            Self::source_rc_file(&mut env, &config_file)?;
         }
 
         let terminal = if atty::is(Stream::Stdin) {
-            match Terminal::new() {
-                Ok(term) => Some(term),
-                Err(e) => {
-                    eprintln!("Failed to initialize terminal: {}", e);
-                    None
-                }
-            }
+            Some(Terminal::new()?)
         } else {
             None
         };
         let repl = Repl::new(&env);
         let job_control = JobControl::new();
 
-        Shell {
+        Ok(Shell {
             terminal,
             repl,
             job_control,
             env,
-        }
+        })
     }
 
-    fn source_rc_file(env: &mut Env, path: &Path) {
-        let file = match File::open(path) {
-            Ok(file) => file,
-            Err(_) => return,
-        };
+    fn source_rc_file(env: &mut Env, path: &Path) -> Result<(), ShellError> {
+        let file = File::open(path)?;
 
         let reader = BufReader::new(file);
         for line in reader.lines() {
@@ -64,38 +56,32 @@ impl Shell {
                 }
             }
         }
+        Ok(())
     }
 
-    pub fn run(&mut self) {
+    pub fn run(&mut self) -> Result<(), ShellError> {
         if let Some(terminal) = &self.terminal {
-            terminal.enable_raw_mode().expect("Failed to enable raw mode");
+            terminal.enable_raw_mode()?;
 
             loop {
-                match self.repl.next_line(&self.env) {
-                    Ok(Some(line)) => {
-                        if line.trim().is_empty() {
-                            continue;
-                        }
+                let line = match self.repl.next_line(&self.env)? {
+                    Some(line) => line,
+                    None => break,
+                };
 
-                        println!("Parsing not implemented. Input: {}", line);
-
-                        println!("Execution not implemented.");
-                    }
-                    Ok(None) => {
-                        break;
-                    }
-                    Err(e) => {
-                        eprintln!("Error reading line: {}", e);
-                        break;
-                    }
+                if line.trim().is_empty() {
+                    continue;
                 }
+
+                println!("Parsing not implemented. Input: {}", line);
+                println!("Execution not implemented.");
             }
 
-            terminal.restore().expect("Failed to restore terminal");
+            terminal.restore()?;
         } else {
             let stdin = io::stdin();
             for line in stdin.lock().lines() {
-                let line = line.unwrap_or_default();
+                let line = line?;
                 if line.trim().is_empty() {
                     continue;
                 }
@@ -104,5 +90,6 @@ impl Shell {
                 println!("(Non-interactive) Execution not implemented.");
             }
         }
+        Ok(())
     }
 }

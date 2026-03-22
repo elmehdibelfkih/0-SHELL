@@ -15,7 +15,6 @@ pub struct History {
 impl History {
     pub fn new(env: &Env) -> Self {
         let histfile_path = env.get("HISTFILE").map(PathBuf::from);
-        println!("HISTFILE path: {:?}", histfile_path);
         let max_size = env
             .get("HISTSIZE")
             .and_then(|s| s.parse().ok())
@@ -46,7 +45,6 @@ impl History {
                 history.current_index = history.entries.len();
             }
         }
-        println!("{:?}", history.entries);
         history
     }
 
