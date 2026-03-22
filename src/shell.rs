@@ -10,7 +10,6 @@ pub struct Shell {
     repl: Repl,
     job_control: JobControl,
     env: Env,
-    exit_status: i32,
 }
 
 impl Shell {
@@ -35,7 +34,6 @@ impl Shell {
             repl,
             job_control,
             env,
-            exit_status: 0,
         }
     }
 
@@ -45,7 +43,7 @@ impl Shell {
             terminal.enable_raw_mode().expect("Failed to enable raw mode");
 
             loop {
-                match self.repl.next_line() {
+                match self.repl.next_line(&self.env) {
                     Ok(Some(line)) => {
                         if line.trim().is_empty() {
                             continue;

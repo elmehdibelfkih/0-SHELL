@@ -1,5 +1,6 @@
+use crate::util::env::Env;
+use git2::{Repository, StatusOptions};
 use std::env;
-use git2::Repository;
 
 #[derive(Clone)]
 pub struct Prompt {}
@@ -9,31 +10,62 @@ impl Prompt {
         Self {}
     }
 
-    fn get_git_branch(&self) -> Option<String> {
+    fn get_git_info(&self) -> Option<(String, bool)> {
         let current_dir = env::current_dir().ok()?;
         let repo = Repository::discover(current_dir).ok()?;
         let head = repo.head().ok()?;
-        head.shorthand().map(|s| s.to_string())
+        let branch = head.shorthand().map(|s| s.to_string())?;
+
+        // Configure performance-optimized status options
+        let mut opts = StatusOptions::new();
+        opts.include_untracked(true)
+            .recurse_untracked_dirs(false) // Critical for performance
+            .include_ignored(false);
+
+        let is_dirty = match repo.statuses(Some(&mut opts)) {
+            Ok(statuses) => !statuses.is_empty(),
+            Err(_) => false,
+        };
+
+        Some((branch, is_dirty))
     }
 
-    pub fn render(&self) -> String {
+    pub fn render(&self, env: &Env) -> String {
         let cwd_path = env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("?"));
-        let current_dir = cwd_path.file_name().unwrap_or_default().to_str().unwrap_or("?");
+        let current_dir = cwd_path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
 
-        let git_branch = self.get_git_branch();
+        let git_info = self.get_git_info();
 
-        let git_part = if let Some(branch) = git_branch {
-            format!(" \x1b[1;34mgit:(\x1b[0m\x1b[1;31m{}\x1b[0m\x1b[1;34m)\x1b[0m", branch)
+        let git_part = if let Some((branch, is_dirty)) = git_info {
+            let dirty_indicator = if is_dirty {
+                " \x1b[33m✗\x1b[0m"
+            } else {
+                ""
+            };
+
+            format!(
+                " \x1b[1;34mgit:(\x1b[0m\x1b[1;31m{}\x1b[0m\x1b[1;34m){}\x1b[0m",
+                branch, dirty_indicator
+            )
         } else {
             "".to_string()
         };
 
-        format!("\x1b[34m➜ \x1b[0m \x1b[1;36m{}{}\x1b[0m$ ", current_dir, git_part)
+        let exit_code = env.get_exit_code();
+        let prompt_symbol = if exit_code == 0 {
+            "\x1b[32m➜ \x1b[0m"
+        } else {
+            "\x1b[31m➜ \x1b[0m"
+        };
+
+        format!(
+            "{} \x1b[1;36m{}{}\x1b[0m ",
+            prompt_symbol, current_dir, git_part
+        )
     }
 
-    /// Calculates the number of printable characters by ignoring ANSI codes
-    pub fn visible_len(&self) -> usize {
-        let text = self.render();
+    pub fn visible_len(&self, env: &Env) -> usize {
+        let text = self.render(env);
         let mut len = 0;
         let mut in_escape_sequence = false;
 

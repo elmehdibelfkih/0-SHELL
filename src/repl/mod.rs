@@ -3,10 +3,11 @@ pub mod history;
 pub mod prompt;
 pub mod reader;
 
-use std::io;
+use crate::util::env::Env;
 use self::history::History;
 use self::prompt::Prompt;
 use self::reader::LineReader;
+use std::io;
 
 pub struct Repl {
     reader: LineReader,
@@ -23,8 +24,9 @@ impl Repl {
         }
     }
 
-    pub fn next_line(&mut self) -> io::Result<Option<String>> {
+    pub fn next_line(&mut self, env: &Env) -> io::Result<Option<String>> {
         // Utilize split borrowing to pass both history and prompt
-        self.reader.read_event(&mut self.history, &self.prompt)
+        self.reader
+            .read_event(&mut self.history, &self.prompt, env)
     }
 }

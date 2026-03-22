@@ -1,5 +1,6 @@
 use crate::repl::history::History;
 use crate::repl::prompt::Prompt;
+use crate::util::env::Env;
 use std::io::{self, Read, Write};
 
 // pub enum InputEvent {
@@ -39,13 +40,18 @@ impl LineReader {
         stdout.flush()
     }
 
-    pub fn read_event(&mut self, history: &mut History, prompt: &Prompt) -> io::Result<Option<String>> {
+    pub fn read_event(
+        &mut self,
+        history: &mut History,
+        prompt: &Prompt,
+        env: &Env,
+    ) -> io::Result<Option<String>> {
         self.buffer.clear();
         self.cursor_pos = 0;
 
         // Fetch the data once per loop
-        let prompt_text = prompt.render();
-        let prompt_visible_len = prompt.visible_len(); 
+        let prompt_text = prompt.render(env);
+        let prompt_visible_len = prompt.visible_len(env);
 
         self.redraw(&prompt_text, prompt_visible_len)?;
 
@@ -57,7 +63,9 @@ impl LineReader {
 
             match byte[0] {
                 4 => {
-                    if self.buffer.is_empty() { return Ok(None); }
+                    if self.buffer.is_empty() {
+                        return Ok(None);
+                    }
                 }
                 13 => {
                     io::stdout().write_all(b"\r\n")?;
