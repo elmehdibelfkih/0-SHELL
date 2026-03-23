@@ -1,10 +1,4 @@
-pub mod job;
-pub mod repl;
-pub mod sys;
-pub mod util;
-pub mod error;
-mod shell;
-use shell::Shell;
+use zero_shell::shell::Shell;
 
 fn main() {
     match Shell::new() {

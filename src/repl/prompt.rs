@@ -1,6 +1,6 @@
 use crate::util::env::Env;
 use git2::{Repository, StatusOptions};
-use std::env;
+use std::path::Path;
 
 #[derive(Clone)]
 pub struct Prompt {}
@@ -10,8 +10,8 @@ impl Prompt {
         Self {}
     }
 
-    fn get_git_info(&self) -> Option<(String, bool)> {
-        let current_dir = env::current_dir().ok()?;
+    fn get_git_info(&self, env: &Env) -> Option<(String, bool)> {
+        let current_dir = env.get("PWD").map(Path::new)?;
         let repo = Repository::discover(current_dir).ok()?;
         let head = repo.head().ok()?;
         let branch = head.shorthand().map(|s| s.to_string())?;
@@ -31,10 +31,13 @@ impl Prompt {
     }
 
     pub fn render(&self, env: &Env) -> String {
-        let cwd_path = env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("?"));
+        let cwd_path = env
+            .get("PWD")
+            .map(Path::new)
+            .unwrap_or_else(|| Path::new("?"));
         let current_dir = cwd_path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
 
-        let git_info = self.get_git_info();
+        let git_info = self.get_git_info(env);
 
         let git_part = if let Some((branch, is_dirty)) = git_info {
             let dirty_indicator = if is_dirty {

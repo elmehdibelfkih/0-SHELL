@@ -18,7 +18,7 @@ pub struct Shell {
 impl Shell {
     pub fn new() -> Result<Self, ShellError> {
         let mut env = Env::new();
-        let config_file = Path::new(env.get("HOME").unwrap_or(&".".to_string())).join(".zeroshrc");
+        let config_file: std::path::PathBuf = Path::new(env.get("HOME").unwrap_or(&".".to_string())).join(".zeroshrc");
         if config_file.exists() {
             Self::source_rc_file(&mut env, &config_file)?;
         }
@@ -77,7 +77,6 @@ impl Shell {
                 println!("Execution not implemented.");
             }
 
-            terminal.restore()?;
         } else {
             let stdin = io::stdin();
             for line in stdin.lock().lines() {
@@ -85,7 +84,6 @@ impl Shell {
                 if line.trim().is_empty() {
                     continue;
                 }
-                
                 println!("(Non-interactive) Parsing not implemented. Input: {}", line.trim());
                 println!("(Non-interactive) Execution not implemented.");
             }
