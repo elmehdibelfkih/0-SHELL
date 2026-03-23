@@ -2,6 +2,7 @@ pub mod history;
 pub mod prompt;
 pub mod reader;
 
+use crate::parser;
 use crate::util::env::Env;
 use self::history::History;
 use self::prompt::Prompt;
@@ -24,7 +25,37 @@ impl Repl {
     }
 
     pub fn next_line(&mut self, env: &Env) -> io::Result<Option<String>> {
-        self.reader
-            .read_event(&mut self.history, &self.prompt, env)
+        let mut full_line = String::new();
+
+        self.prompt.set_continuation(false);
+        let first_line = self
+            .reader
+            .read_event(&mut self.history, &self.prompt, env)?;
+
+        match first_line {
+            Some(line) => {
+                full_line.push_str(&line);
+            }
+            None => return Ok(None),
+        }
+
+        while !parser::is_line_complete(&full_line) {
+            full_line.push('\n');
+            self.prompt.set_continuation(true);
+            match self.reader.read_event(&mut self.history, &self.prompt, env)? {
+                Some(next_part) => {
+                    full_line.push_str(&next_part);
+                }
+                None => {
+                    // User pressed Ctrl+D on an empty continuation line.
+                    // Ignore it and just show the continuation prompt again.
+                    continue;
+                }
+            }
+        }
+
+        self.prompt.set_continuation(false);
+        Ok(Some(full_line))
     }
 }
+ 

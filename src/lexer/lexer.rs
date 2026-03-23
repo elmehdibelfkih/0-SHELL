@@ -1,4 +1,4 @@
-use crate::lexer::token::Token;
+use crate::lexer::token::{Token, WordPart};
 
 pub struct Lexer<'a> {
     input: &'a [u8],
@@ -97,22 +97,10 @@ impl<'a> Lexer<'a> {
                 self.read_char();
                 Token::Newline
             }
-            b'"' | b'\'' => {
-                let s = self.read_string(self.ch);
-                Token::String(s)
-            }
             0 => Token::Eof,
             _ => {
-                if Self::is_identifier_start(self.ch) {
-                    let literal = self.read_identifier();
-                    if let Ok(num) = literal.parse::<u32>() {
-                        // This is a simplification. In a real shell, whether
-                        // a number is a `Token::Number` is context-dependent
-                        // (e.g., for redirections). For now, we'll assume
-                        // any standalone number is a `Number` token.
-                        return Token::Number(num);
-                    }
-                    return Token::Word(literal);
+                if self.is_word_char(self.ch) {
+                    return self.read_word();
                 } else {
                     self.read_char();
                     Token::Illegal
@@ -123,31 +111,103 @@ impl<'a> Lexer<'a> {
         token
     }
 
-    fn read_string(&mut self, quote: u8) -> String {
-        self.read_char(); // Consume the opening quote
-        let start = self.position;
-        while self.ch != quote && self.ch != 0 {
-            self.read_char();
+    /// Reads a contiguous word, which may be composed of literals,
+    /// quoted sections, and variables.
+    fn read_word(&mut self) -> Token {
+        let mut parts = Vec::new();
+
+        while self.is_word_char(self.ch) {
+            match self.ch {
+                b'\'' => {
+                    self.read_char(); // Consume the opening quote
+                    let start = self.position;
+                    while self.ch != b'\'' && self.ch != 0 {
+                        self.read_char();
+                    }
+                    let literal =
+                        String::from_utf8_lossy(&self.input[start..self.position]).to_string();
+                    parts.push(WordPart::SingleQuoted(literal));
+
+                    if self.ch == b'\'' {
+                        self.read_char(); // Consume the closing quote
+                    }
+                }
+                b'"' => {
+                    self.read_char(); // Consume the opening quote
+                    let start = self.position;
+                    while self.ch != b'"' && self.ch != 0 {
+                        // Inside double quotes, we could have variable expansion,
+                        // so a more complex parser would be needed here.
+                        // For now, we treat it as a single block.
+                        self.read_char();
+                    }
+                    let literal =
+                        String::from_utf8_lossy(&self.input[start..self.position]).to_string();
+                    parts.push(WordPart::DoubleQuoted(literal));
+
+                    if self.ch == b'"' {
+                        self.read_char(); // Consume the closing quote
+                    }
+                }
+                b'$' => {
+                    self.read_char(); // Consume the '$'
+                    let start = self.position;
+                    // Handle variable names (simple version: alphanumeric + '_')
+                    while self.ch.is_ascii_alphanumeric() || self.ch == b'_' {
+                        self.read_char();
+                    }
+                    let var_name =
+                        String::from_utf8_lossy(&self.input[start..self.position]).to_string();
+                    parts.push(WordPart::Variable(var_name));
+                }
+                _ => {
+                    // It's a literal part of the word.
+                    let start = self.position;
+                    while self.is_literal_char(self.ch) {
+                        self.read_char();
+                    }
+                    let literal =
+                        String::from_utf8_lossy(&self.input[start..self.position]).to_string();
+                    parts.push(WordPart::Literal(literal));
+                }
+            }
         }
-        let result = String::from_utf8_lossy(&self.input[start..self.position]).to_string();
-        self.read_char(); // Consume the closing quote
-        result
-    }
 
-    fn read_identifier(&mut self) -> String {
-        let start = self.position;
-        while Self::is_identifier_char(self.ch) {
-            self.read_char();
+        // Handle standalone numbers, this is a bit of a hack here.
+        // If we have a single literal part which is a number, we can return a Number token.
+        if parts.len() == 1 {
+            if let WordPart::Literal(s) = &parts[0] {
+                if let Ok(num) = s.parse::<u32>() {
+                    // Check if it's not followed by more word characters, e.g. "123foo"
+                    if !self.is_word_char(self.ch) {
+                        return Token::Number(num);
+                    }
+                }
+            }
         }
-        String::from_utf8_lossy(&self.input[start..self.position]).to_string()
+
+        if parts.is_empty() {
+            Token::Illegal
+        } else {
+            Token::Word(parts)
+        }
     }
 
-    fn is_identifier_start(ch: u8) -> bool {
-        ch.is_ascii_alphanumeric() || ch == b'-' || ch == b'.' || ch == b'/' || ch == b'_'
+    /// Checks if a character can be part of a word.
+    /// In a shell, almost anything that isn't a delimiter or whitespace can be.
+    fn is_word_char(&self, ch: u8) -> bool {
+        !ch.is_ascii_whitespace() && ch != 0 && !self.is_operator_char(ch) && ch != b'\n'
     }
 
-    fn is_identifier_char(ch: u8) -> bool {
-        ch.is_ascii_alphanumeric() || ch == b'-' || ch == b'.' || ch == b'/' || ch == b'_'
+    /// Checks if a character is a special operator that delimits words.
+    fn is_operator_char(&self, ch: u8) -> bool {
+        matches!(ch, b'|' | b'&' | b';' | b'(' | b')' | b'<' | b'>')
+    }
+
+    /// Checks if a character is part of a literal (unquoted) section of a word.
+    fn is_literal_char(&self, ch: u8) -> bool {
+        // A literal runs until whitespace, an operator, or a character with special meaning.
+        self.is_word_char(ch) && ch != b'\'' && ch != b'"' && ch != b'$'
     }
 
     fn skip_whitespace(&mut self) {

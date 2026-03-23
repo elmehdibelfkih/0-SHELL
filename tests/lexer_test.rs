@@ -1,4 +1,4 @@
-use zero_shell::lexer::{lexer::Lexer, token::Token};
+use zero_shell::lexer::{lexer::Lexer, token::{Token, WordPart}};
 
 #[test]
 fn test_next_token() {
@@ -6,19 +6,19 @@ fn test_next_token() {
 "#;
 
     let expected_tokens = vec![
-        Token::Word("ls".into()),
-        Token::Word("-l".into()),
+        Token::Word(vec![WordPart::Literal("ls".into())]),
+        Token::Word(vec![WordPart::Literal("-l".into())]),
         Token::RedirectOut,
-        Token::String("output file.txt".into()),
+        Token::Word(vec![WordPart::DoubleQuoted("output file.txt".into())]),
         Token::And,
-        Token::Word("cat".into()),
+        Token::Word(vec![WordPart::Literal("cat".into())]),
         Token::RedirectIn,
-        Token::String("input file".into()),
+        Token::Word(vec![WordPart::SingleQuoted("input file".into())]),
         Token::Pipe,
-        Token::Word("grep".into()),
-        Token::Word("foo".into()),
+        Token::Word(vec![WordPart::Literal("grep".into())]),
+        Token::Word(vec![WordPart::Literal("foo".into())]),
         Token::Sequence,
-        Token::Word("echo".into()),
+        Token::Word(vec![WordPart::Literal("echo".into())]),
         Token::Background,
         Token::Newline,
         Token::Eof,

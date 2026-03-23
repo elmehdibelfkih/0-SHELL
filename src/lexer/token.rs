@@ -1,10 +1,17 @@
 
 #[derive(Debug, PartialEq, Clone)]
+pub enum WordPart {
+    Literal(String),
+    SingleQuoted(String),
+    DoubleQuoted(String),
+    Variable(String),
+}
+
+#[derive(Debug, PartialEq, Clone)]
 pub enum Token {
     Illegal,
     Eof,
-    Word(String),
-    String(String),
+    Word(Vec<WordPart>),
     Number(u32),
     Pipe,
     And,

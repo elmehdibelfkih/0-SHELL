@@ -12,8 +12,8 @@ The AST is pure data: it must contain no logic, no syscalls, and no side-effects
 | Node | Description |
 |------|-------------|
 | Node::Command | Represents a simple command (built-in or external) |
-| Node::Pipeline | Sequence of commands connected by `|` |
-| Node::Logical | Logical operations: `&&` or `||` |
+| Node::Pipeline | Sequence of commands connected by `\|` |
+| Node::Logical | Logical operations: `&&` or `\|\|` |
 | Node::Sequence | Sequential execution separated by `;` |
 | Node::Redirection | I/O redirection `<`, `>`, `>>`, `<<` |
 | Node::Subshell | Subshell `( ... )` |

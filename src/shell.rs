@@ -1,9 +1,11 @@
 use crate::error::ShellError;
-use atty::Stream;
 use crate::job::JobControl;
+use crate::lexer::lexer::Lexer;
+use crate::lexer::token::Token;
 use crate::repl::Repl;
 use crate::sys::Terminal;
 use crate::util::env::Env;
+use atty::Stream;
 use std::fs::File;
 use std::io::{self, BufRead, BufReader};
 use std::path::Path;
@@ -18,7 +20,8 @@ pub struct Shell {
 impl Shell {
     pub fn new() -> Result<Self, ShellError> {
         let mut env = Env::new();
-        let config_file: std::path::PathBuf = Path::new(env.get("HOME").unwrap_or(&".".to_string())).join(".zeroshrc");
+        let config_file: std::path::PathBuf =
+            Path::new(env.get("HOME").unwrap_or(&".".to_string())).join(".zeroshrc");
         if config_file.exists() {
             Self::source_rc_file(&mut env, &config_file)?;
         }
@@ -73,10 +76,15 @@ impl Shell {
                     continue;
                 }
 
-                println!("Parsing not implemented. Input: {}", line);
-                println!("Execution not implemented.");
+                let mut lexer = Lexer::new(&line);
+                loop {
+                    let token = lexer.next_token();
+                    println!("{:?}", token);
+                    if token == Token::Eof {
+                        break;
+                    }
+                }
             }
-
         } else {
             let stdin = io::stdin();
             for line in stdin.lock().lines() {
@@ -84,8 +92,15 @@ impl Shell {
                 if line.trim().is_empty() {
                     continue;
                 }
-                println!("(Non-interactive) Parsing not implemented. Input: {}", line.trim());
-                println!("(Non-interactive) Execution not implemented.");
+
+                let mut lexer = Lexer::new(line.trim());
+                loop {
+                    let token = lexer.next_token();
+                    println!("{:?}", token);
+                    if token == Token::Eof {
+                        break;
+                    }
+                }
             }
         }
         Ok(())

@@ -2,12 +2,18 @@ use crate::util::env::Env;
 use git2::{Repository, StatusOptions};
 use std::path::Path;
 
-#[derive(Clone)]
-pub struct Prompt {}
+#[derive(Clone, Default)]
+pub struct Prompt {
+    continuation: bool,
+}
 
 impl Prompt {
     pub fn new() -> Self {
-        Self {}
+        Self::default()
+    }
+
+    pub fn set_continuation(&mut self, continuation: bool) {
+        self.continuation = continuation;
     }
 
     fn get_git_info(&self, env: &Env) -> Option<(String, bool)> {
@@ -31,6 +37,10 @@ impl Prompt {
     }
 
     pub fn render(&self, env: &Env) -> String {
+        if self.continuation {
+            return "> ".to_string();
+        }
+
         let cwd_path = env
             .get("PWD")
             .map(Path::new)
@@ -56,7 +66,8 @@ impl Prompt {
 
         let exit_code = env.get_exit_code();
         let prompt_symbol = if exit_code == 0 {
-            "\x1b[32m➜ \x1b[0m"
+            // "\x1b[32m➜ \x1b[0m"
+            "\x1b[35m➜ \x1b[0m"
         } else {
             "\x1b[31m➜ \x1b[0m"
         };
@@ -68,6 +79,9 @@ impl Prompt {
     }
 
     pub fn visible_len(&self, env: &Env) -> usize {
+        if self.continuation {
+            return 2;
+        }
         let text = self.render(env);
         let mut len = 0;
         let mut in_escape_sequence = false;
