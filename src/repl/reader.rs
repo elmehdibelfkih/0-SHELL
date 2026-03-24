@@ -66,9 +66,6 @@ impl LineReader {
                     io::stdout().write_all(b"\r\n")?;
                     io::stdout().flush()?;
                     let result = self.buffer.clone();
-                    if !result.is_empty() {
-                        history.add(result.clone());
-                    }
                     return Ok(Some(result));
                 }
                 127 | 8 => {

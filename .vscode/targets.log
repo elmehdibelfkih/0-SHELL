@@ -6,7 +6,7 @@ make all --print-data-base --no-builtin-variables --no-builtin-rules --question
 # This is free software: you are free to change and redistribute it.
 # There is NO WARRANTY, to the extent permitted by law.
 
-# Make data base, printed on Mon Mar 23 17:30:21 2026
+# Make data base, printed on Tue Mar 24 22:49:59 2026
 
 # Variables
 
@@ -55,7 +55,7 @@ LANG = C
 # makefile (from 'Makefile', line 7)
 CONFIG_FILE = $(HOME)/.zeroshrc
 # environment
-XAUTHORITY = /run/user/1000/.mutter-Xwaylandauth.O59ZM3
+XAUTHORITY = /run/user/1000/.mutter-Xwaylandauth.T7LPM3
 # default
 .LOADED := 
 # default
@@ -69,7 +69,7 @@ MAKEFLAGS = pqrR
 # makefile
 CURDIR := /home/ebelfkih/Desktop/0-SHELL
 # environment
-APPLICATION_INSIGHTS_NO_DIAGNOSTIC_CHANNEL = true
+APPLICATION_INSIGHTS_NO_DIAGNOSTIC_CHANNEL = 1
 # environment
 VSCODE_L10N_BUNDLE_LOCATION = 
 # automatic
@@ -93,13 +93,13 @@ MAKEFILE_LIST := Makefile
 # environment
 ZSH = /home/ebelfkih/.oh-my-zsh
 # environment
-VSCODE_PID = 3631
+VSCODE_PID = 4189
 # environment
 XDG_SESSION_TYPE = wayland
 # automatic
 ?D = $(patsubst %/,%,$(dir $?))
 # environment
-SESSION_MANAGER = local/192:@/tmp/.ICE-unix/1786,unix/192:/tmp/.ICE-unix/1786
+SESSION_MANAGER = local/192:@/tmp/.ICE-unix/1701,unix/192:/tmp/.ICE-unix/1701
 # automatic
 *F = $(notdir $*)
 # environment
@@ -123,7 +123,7 @@ XMODIFIERS = @im=ibus
 # environment
 SHLVL = 1
 # environment
-GNOME_TERMINAL_SCREEN = /org/gnome/Terminal/screen/a83308f5_bab3_403c_88aa_fb2d174e11f8
+GNOME_TERMINAL_SCREEN = /org/gnome/Terminal/screen/e248f2be_f496_4564_8638_2b7f56797009
 # environment
 MAKELEVEL := 0
 # default
@@ -168,9 +168,8 @@ GNUMAKEFLAGS :=
 LOGNAME = ebelfkih
 # makefile
 .DEFAULT_GOAL := all
- 
 # environment
-SYSTEMD_EXEC_PID = 1930
+SYSTEMD_EXEC_PID = 1852
 # environment
 DISPLAY = :0
 # environment
@@ -238,9 +237,9 @@ GDMSESSION = gnome
 
 # Directories
 
-# . (device 66306, inode 6688794): 15 files, no impossibilities.
+# . (device 66306, inode 6688794): 14 files, no impossibilities.
 
-# 15 files, no impossibilities in 1 directories.
+# 14 files, no impossibilities in 1 directories.
 
 # Implicit Rules
 
@@ -321,6 +320,7 @@ build:
 #  recipe to execute (from 'Makefile', line 13):
 	@echo "Building zero_shell..."
 	@cargo build --release
+ 
 
 install: all
 #  Phony target (prerequisite of .PHONY).
@@ -350,7 +350,6 @@ install: all
 	done
 	@echo "Installation complete. Open a new terminal or run: source ~/.zshrc"
 
- 
 # Not a target:
 .SUFFIXES:
 #  Implicit rule search has not been done.
@@ -370,12 +369,12 @@ install: all
 
 # No general ('VPATH' variable) search path.
 
-# strcache buffers: 1 (0) / strings = 25 / storage = 200 B / avg = 8 B
-# current buf: size = 8162 B / used = 200 B / count = 25 / avg = 8 B
+# strcache buffers: 1 (0) / strings = 24 / storage = 192 B / avg = 8 B
+# current buf: size = 8162 B / used = 192 B / count = 24 / avg = 8 B
 
-# strcache performance: lookups = 43 / hit rate = 41%
+# strcache performance: lookups = 42 / hit rate = 42%
 # hash-table stats:
-# Load=25/8192=0%, Rehash=0, Collisions=0/43=0%
-# Finished Make data base on Mon Mar 23 17:30:21 2026
+# Load=24/8192=0%, Rehash=0, Collisions=0/42=0%
+# Finished Make data base on Tue Mar 24 22:50:00 2026
 
  

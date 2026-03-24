@@ -16,14 +16,18 @@ impl Prompt {
         self.continuation = continuation;
     }
 
+    pub fn is_continuation(&self) -> bool {
+        self.continuation
+    }
+
     fn get_git_info(&self, env: &Env) -> Option<(String, bool)> {
-        let current_dir = env.get("PWD").map(Path::new)?;
-        let repo = Repository::discover(current_dir).ok()?;
-        let head = repo.head().ok()?;
-        let branch = head.shorthand().map(|s| s.to_string())?;
+        let current_dir: &Path = env.get("PWD").map(Path::new)?;
+        let repo: Repository = Repository::discover(current_dir).ok()?;
+        let head: git2::Reference<'_> = repo.head().ok()?;
+        let branch: String = head.shorthand().map(|s| s.to_string())?;
 
         // Configure performance-optimized status options
-        let mut opts = StatusOptions::new();
+        let mut opts: StatusOptions = StatusOptions::new();
         opts.include_untracked(true)
             .recurse_untracked_dirs(false) // Critical for performance
             .include_ignored(false);
@@ -41,13 +45,13 @@ impl Prompt {
             return "> ".to_string();
         }
 
-        let cwd_path = env
+        let cwd_path: &Path = env
             .get("PWD")
             .map(Path::new)
             .unwrap_or_else(|| Path::new("?"));
         let current_dir = cwd_path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
 
-        let git_info = self.get_git_info(env);
+        let git_info: Option<(String, bool)> = self.get_git_info(env);
 
         let git_part = if let Some((branch, is_dirty)) = git_info {
             let dirty_indicator = if is_dirty {

@@ -2,11 +2,11 @@ pub mod history;
 pub mod prompt;
 pub mod reader;
 
-use crate::parser;
 use crate::util::env::Env;
 use self::history::History;
 use self::prompt::Prompt;
 use self::reader::LineReader;
+use crate::util::input;
 use std::io;
 
 pub struct Repl {
@@ -31,7 +31,6 @@ impl Repl {
         let first_line = self
             .reader
             .read_event(&mut self.history, &self.prompt, env)?;
-
         match first_line {
             Some(line) => {
                 full_line.push_str(&line);
@@ -39,7 +38,7 @@ impl Repl {
             None => return Ok(None),
         }
 
-        while !parser::is_line_complete(&full_line) {
+        while !input::is_line_complete(&full_line) {
             full_line.push('\n');
             self.prompt.set_continuation(true);
             match self.reader.read_event(&mut self.history, &self.prompt, env)? {
@@ -55,6 +54,12 @@ impl Repl {
         }
 
         self.prompt.set_continuation(false);
+
+        if !full_line.trim().is_empty() {
+            self.history.add(full_line.clone());
+            println!("{}", full_line);
+        }
+
         Ok(Some(full_line))
     }
 }
