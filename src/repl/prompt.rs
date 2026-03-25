@@ -66,8 +66,7 @@ impl Prompt {
 
         let exit_code = env.get_exit_code();
         let prompt_symbol = if exit_code == 0 {
-            // "\x1b[32m➜ \x1b[0m"
-            "\x1b[35m➜ \x1b[0m"
+            "\x1b[32m➜ \x1b[0m"
         } else {
             "\x1b[31m➜ \x1b[0m"
         };

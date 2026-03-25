@@ -122,6 +122,7 @@ impl LineReader {
         completer: &Completer,
         env: &mut Env,
     ) -> io::Result<Option<String>> {
+        history.reset_index();
         self.buffer.clear();
         self.cursor_pos = 0;
         self.history_search_prefix = None;
@@ -190,14 +191,14 @@ impl LineReader {
                     io::stdout().flush()?;
                     return Ok(Some(self.buffer.clone()));
                 }
-                127 | 8 => {
-                    // Backspace
-                    if self.cursor_pos > 0 {
-                        self.buffer.remove(self.cursor_pos - 1);
-                        self.cursor_pos -= 1;
-                        self.redraw(&prompt_text, prompt_visible_len)?;
-                    }
-                }
+                                127 | 8 => { // Backspace
+                                    self.history_search_prefix = None;
+                                    if self.cursor_pos > 0 {
+                                        self.buffer.remove(self.cursor_pos - 1);
+                                        self.cursor_pos -= 1;
+                                        self.redraw(&prompt_text, prompt_visible_len)?;
+                                    }
+                                }
                 27 => {
                     // Escape sequence
                     let mut seq = [0; 2];
@@ -251,13 +252,13 @@ impl LineReader {
                         _ => {}
                     }
                 }
-                32..=126 => {
-                    // Printable ASCII
-                    let c = byte[0] as char;
-                    self.buffer.insert(self.cursor_pos, c);
-                    self.cursor_pos += 1;
-                    self.redraw(&prompt_text, prompt_visible_len)?;
-                }
+                                32..=126 => { // Printable ASCII
+                                    self.history_search_prefix = None;
+                                    let c = byte[0] as char;
+                                    self.buffer.insert(self.cursor_pos, c);
+                                    self.cursor_pos += 1;
+                                    self.redraw(&prompt_text, prompt_visible_len)?;
+                                }
                 _ => {}
             }
         }

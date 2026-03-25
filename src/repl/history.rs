@@ -10,6 +10,7 @@ pub struct History {
     path: Option<PathBuf>,
     max_size: usize,
     current_index: usize,
+    last_prefix: Option<String>,
 }
 
 impl History {
@@ -25,6 +26,7 @@ impl History {
             path: histfile_path,
             max_size,
             current_index: 0,
+            last_prefix: None,
         };
 
         if let Some(path) = &history.path {
@@ -86,6 +88,11 @@ impl History {
     }
 
     pub fn get_previous(&mut self, prefix: &str) -> Option<String> {
+        if self.last_prefix.as_deref() != Some(prefix) {
+            self.current_index = self.entries.len();
+        }
+        self.last_prefix = Some(prefix.to_string());
+
         let mut i = self.current_index;
         while i > 0 {
             i -= 1;
@@ -98,6 +105,11 @@ impl History {
     }
 
     pub fn get_next(&mut self, prefix: &str) -> Option<String> {
+        if self.last_prefix.as_deref() != Some(prefix) {
+            self.current_index = self.entries.len();
+        }
+        self.last_prefix = Some(prefix.to_string());
+
         if self.current_index >= self.entries.len() {
             return None;
         }
@@ -113,5 +125,10 @@ impl History {
 
         self.current_index = self.entries.len();
         None
+    }
+
+    pub fn reset_index(&mut self) {
+        self.current_index = self.entries.len();
+        self.last_prefix = None;
     }
 }

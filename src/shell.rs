@@ -80,7 +80,7 @@ impl Shell {
                 loop {
                     let token = lexer.next_token();
                     let token_str = format!("{:?}", token);
-                    println!("{}", token_str.replace("\n", "\r\n"));
+                    println!("\r{}", token_str);
                     if token == Token::Eof {
                         break;
                     }
