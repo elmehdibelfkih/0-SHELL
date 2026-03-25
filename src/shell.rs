@@ -67,7 +67,7 @@ impl Shell {
             terminal.enable_raw_mode()?;
 
             loop {
-                let line = match self.repl.next_line(&self.env)? {
+                let line = match self.repl.next_line(&mut self.env)? {
                     Some(line) => line,
                     None => break,
                 };
@@ -83,6 +83,9 @@ impl Shell {
                     if token == Token::Eof {
                         break;
                     }
+
+                    // todo: remove me
+                    self.env.set_exit_code(0);
                 }
             }
         } else {
