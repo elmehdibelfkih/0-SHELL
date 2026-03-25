@@ -1,5 +1,5 @@
 use crate::error;
-use crate::repl::completion::{Completer, find_common_prefix};
+use crate::repl::completion::Completer;
 use crate::repl::history::History;
 use crate::repl::prompt::Prompt;
 use crate::util::env::Env;
@@ -10,8 +10,6 @@ pub struct LineReader {
     buffer: String,
     cursor_pos: usize,
     history_search_prefix: Option<String>,
-    // Used to track if the last action was a completion, for the "show list on second tab" feature.
-    last_completion_part: Option<String>,
     last_rendered_lines: usize,
 }
 
@@ -21,15 +19,11 @@ impl LineReader {
             buffer: String::new(),
             cursor_pos: 0,
             history_search_prefix: None,
-            last_completion_part: None,
             last_rendered_lines: 0,
         }
     }
 
-    /// Handles completion logic.
-    /// Returns `Some(suggestions)` if a list should be displayed.
-    /// Returns `None` if a completion was applied directly.
-    fn handle_completion(&mut self, completer: &Completer, env: &mut Env) -> Option<Vec<String>> {
+    fn handle_completion(&mut self, completer: &Completer, env: &mut Env) {
         let part_to_complete = self
             .buffer
             .split_whitespace()
@@ -37,37 +31,18 @@ impl LineReader {
             .unwrap_or("")
             .to_string();
         let suggestions = completer.complete(&self.buffer, self.cursor_pos, env);
-
-        if suggestions.is_empty() {
-            self.last_completion_part = None;
-            return None;
-        }
+        // println!("{:?}", suggestions);
 
         if suggestions.len() == 1 {
             self.apply_completion(&part_to_complete, &suggestions[0]);
-            self.last_completion_part = None;
-            None
-        } else {
-            let common_prefix = find_common_prefix(&suggestions);
-            if !common_prefix.is_empty() && common_prefix.len() > part_to_complete.len() {
-                self.apply_completion(&part_to_complete, &common_prefix);
-                self.last_completion_part = Some(common_prefix);
-                None
-            } else if Some(&part_to_complete) == self.last_completion_part.as_ref() {
-                // User pressed tab again without changing input, show suggestions.
-                self.last_completion_part = None;
-                Some(suggestions)
-            } else {
-                self.last_completion_part = Some(part_to_complete);
-                None
-            }
         }
     }
 
     fn apply_completion(&mut self, part: &str, replacement: &str) {
-        let part_start = self.buffer.rfind(part).unwrap_or(self.buffer.len());
-        self.buffer.replace_range(part_start.., replacement);
-        self.cursor_pos = self.buffer.len();
+        let part_start = self.cursor_pos.saturating_sub(part.len());
+        self.buffer
+            .replace_range(part_start..self.cursor_pos, replacement);
+        self.cursor_pos = part_start + replacement.len();
     }
 
     fn redraw(&mut self, prompt_text: &str, prompt_visible_len: usize) -> io::Result<()> {
@@ -126,7 +101,6 @@ impl LineReader {
         self.buffer.clear();
         self.cursor_pos = 0;
         self.history_search_prefix = None;
-        self.last_completion_part = None;
         self.last_rendered_lines = 0;
 
         let prompt_text = prompt.render(env);
@@ -138,11 +112,6 @@ impl LineReader {
             let mut byte = [0; 1];
             if io::stdin().read(&mut byte)? == 0 {
                 continue;
-            }
-
-            // Any key press other than Tab should reset the "double tap" logic
-            if byte[0] != 9 {
-                self.last_completion_part = None;
             }
 
             match byte[0] {
@@ -161,21 +130,7 @@ impl LineReader {
                 }
                 9 => {
                     // Tab
-                    if let Some(suggestions) = self.handle_completion(completer, env) {
-                        // The completer wants us to show a list.
-                        let mut stdout = io::stdout();
-                        write!(stdout, "\r\n")?;
-                        let mut count = 0;
-                        for suggestion in &suggestions {
-                            write!(stdout, "{:<20}", suggestion)?;
-                            count += 1;
-                            if count % 4 == 0 {
-                                write!(stdout, "\r\n")?;
-                            }
-                        }
-                        write!(stdout, "\r\n")?;
-                    }
-                    // Always redraw after handling completion
+                    self.handle_completion(completer, env);
                     self.redraw(&prompt_text, prompt_visible_len)?;
                 }
                 12 => {
@@ -191,14 +146,15 @@ impl LineReader {
                     io::stdout().flush()?;
                     return Ok(Some(self.buffer.clone()));
                 }
-                                127 | 8 => { // Backspace
-                                    self.history_search_prefix = None;
-                                    if self.cursor_pos > 0 {
-                                        self.buffer.remove(self.cursor_pos - 1);
-                                        self.cursor_pos -= 1;
-                                        self.redraw(&prompt_text, prompt_visible_len)?;
-                                    }
-                                }
+                127 | 8 => {
+                    // Backspace
+                    self.history_search_prefix = None;
+                    if self.cursor_pos > 0 {
+                        self.buffer.remove(self.cursor_pos - 1);
+                        self.cursor_pos -= 1;
+                        self.redraw(&prompt_text, prompt_visible_len)?;
+                    }
+                }
                 27 => {
                     // Escape sequence
                     let mut seq = [0; 2];
@@ -252,13 +208,14 @@ impl LineReader {
                         _ => {}
                     }
                 }
-                                32..=126 => { // Printable ASCII
-                                    self.history_search_prefix = None;
-                                    let c = byte[0] as char;
-                                    self.buffer.insert(self.cursor_pos, c);
-                                    self.cursor_pos += 1;
-                                    self.redraw(&prompt_text, prompt_visible_len)?;
-                                }
+                32..=126 => {
+                    // Printable ASCII
+                    self.history_search_prefix = None;
+                    let c = byte[0] as char;
+                    self.buffer.insert(self.cursor_pos, c);
+                    self.cursor_pos += 1;
+                    self.redraw(&prompt_text, prompt_visible_len)?;
+                }
                 _ => {}
             }
         }

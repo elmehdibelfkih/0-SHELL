@@ -22,23 +22,4 @@ impl Completer {
     }
 }
 
-/// Finds the longest common prefix from a vector of strings.
-pub fn find_common_prefix(strings: &[String]) -> String {
-    if strings.is_empty() {
-        return String::new();
-    }
 
-    let mut prefix = String::new();
-    let first = &strings[0];
-
-    for (i, char) in first.char_indices() {
-        for s in strings.iter().skip(1) {
-            if s.len() <= i || s.chars().nth(i) != Some(char) {
-                return prefix;
-            }
-        }
-        prefix.push(char);
-    }
-
-    prefix
-}

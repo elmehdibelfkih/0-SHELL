@@ -12,11 +12,14 @@ pub fn find_completions(line: &str) -> Vec<String> {
     for entry in entries.flatten() {
         if let Some(file_name) = entry.file_name().to_str() {
             if file_name.starts_with(&part_to_match) {
-                let mut completion = file_name.to_string();
-                if entry.file_type().map_or(false, |ft| ft.is_dir()) {
-                    completion.push('/');
+                let mut full = dir_to_search.join(file_name).to_string_lossy().to_string();
+                if full.starts_with("./") {
+                    full = full[2..].to_string();
                 }
-                completions.push(completion);
+                if entry.file_type().map_or(false, |ft| ft.is_dir()) {
+                    full.push('/');
+                }
+                completions.push(full);
             }
         }
     }
