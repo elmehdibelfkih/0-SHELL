@@ -17,9 +17,8 @@ Non-goals:
 ## 2. Lexical Elements (Tokens)
 
 ### 2.1 Basic Tokens
-- WORD            : sequence of non-special characters
-- STRING          : quoted string (single or double quotes)
-- NUMBER          : numeric literal (used for fd redirections)
+- WORD            : `Token::Word(Vec<WordPart>)` — one word, possibly mixing literals, quoted sections, and variables
+- NUMBER          : `Token::Number(u32)` — standalone numeric literal (used for fd redirections)
 
 ### 2.2 Operators
 - PIPE            : `|`

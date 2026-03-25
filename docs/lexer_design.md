@@ -19,9 +19,12 @@ The lexer operates without context, meaning it does not understand the grammar o
 The lexer will produce tokens defined in `src/lexer/token.rs`. Based on the grammar, these will include:
 
 ### Literals
-- `Token::Word(String)`: A sequence of non-special, non-whitespace characters.
-- `Token::String(String)`: A sequence of characters enclosed in single (`'`) or double (`"`) quotes. The lexer must consume the entire string, including the quotes.
-- `Token::Number(u32)`: A sequence of digits, primarily for file descriptors in redirections.
+- `Token::Word(Vec<WordPart>)`: A word composed of one or more parts. A word can mix literals, quoted sections, and variables. Parts are:
+  - `WordPart::Literal(String)` — unquoted text
+  - `WordPart::SingleQuoted(String)` — `'...'`, no expansion
+  - `WordPart::DoubleQuoted(String)` — `"..."`, variable expansion applies
+  - `WordPart::Variable(String)` — `$VAR`
+- `Token::Number(u32)`: A standalone numeric literal (used for fd redirections, e.g. `2>`).
 
 ### Operators
 - `Token::Pipe`: `|`
@@ -79,15 +82,15 @@ pub struct Lexer<'a> {
 Input: `ls -l | grep "foo"`
 
 1.  `next_token()` skips no whitespace.
-2.  Sees `l`, calls `read_identifier()`, consumes `ls`, returns `Token::Word("ls".into())`.
+2.  Sees `l`, calls `read_word()`, consumes `ls`, returns `Token::Word([Literal("ls")])`.
 3.  `next_token()` skips the space.
-4.  Sees `-`, calls `read_identifier()`, consumes `-l`, returns `Token::Word("-l".into())`.
+4.  Sees `-`, calls `read_word()`, consumes `-l`, returns `Token::Word([Literal("-l")])`.
 5.  `next_token()` skips the space.
 6.  Sees `|`, peeks ahead, it's not `|`, so returns `Token::Pipe`.
 7.  `next_token()` skips the space.
-8.  Sees `g`, calls `read_identifier()`, consumes `grep`, returns `Token::Word("grep".into())`.
+8.  Sees `g`, calls `read_word()`, consumes `grep`, returns `Token::Word([Literal("grep")])`.
 9.  `next_token()` skips the space.
-10. Sees `"`, calls `read_string()`, consumes `"foo"`, returns `Token::String("foo".into())`.
+10. Sees `"`, calls `read_word()` which handles the double-quote section, returns `Token::Word([DoubleQuoted("foo")])`.
 11. `next_token()` sees the end of the input, returns `Token::Eof`.
 
 This design provides a clear path for implementing the lexer. The next step would be to define the `Token` enum in `src/lexer/token.rs` and then implement the `Lexer` struct in `src/lexer/lexer.rs`.

@@ -25,8 +25,8 @@ The AST is pure data: it must contain no logic, no syscalls, and no side-effects
 ### 3.1 Command Node
 ```rust
 pub struct Command {
-    pub name: String,             // command name
-    pub args: Vec<String>,        // command arguments
+    pub name: Vec<WordPart>,      // command name (may contain variables, quotes)
+    pub args: Vec<Vec<WordPart>>, // command arguments
     pub redirects: Vec<Redirection>,
 }
 ```
@@ -41,7 +41,7 @@ pub struct Pipeline {
 
 ### 3.3 Logical Node
 ```rust
-pub enum LogicalOp { AND, OR }
+pub enum LogicalOp { And, Or }
 
 pub struct Logical {
     pub left: Box<Node>,
@@ -64,7 +64,7 @@ pub enum RedirType { In, Out, Append, HereDoc }
 pub struct Redirection {
     pub fd: Option<u32>,          // file descriptor (default 0/1)
     pub kind: RedirType,
-    pub target: String,           // filename or heredoc delimiter
+    pub target: Vec<WordPart>,    // filename or heredoc delimiter (may contain variables)
 }
 ```
 
@@ -72,6 +72,7 @@ pub struct Redirection {
 ```rust
 pub struct Subshell {
     pub body: Box<Node>,          // nested command structure
+    pub redirects: Vec<Redirection>,
     pub background: bool,         // true if ending with '&'
 }
 ```
@@ -103,9 +104,9 @@ ls -l > out.txt
 AST:
 ```
 Command {
-    name: "ls",
-    args: ["-l"],
-    redirects: [Redirection { fd: 1, kind: Out, target: "out.txt" }]
+    name: [Literal("ls")],
+    args: [[Literal("-l")]],
+    redirects: [Redirection { fd: Some(1), kind: Out, target: [Literal("out.txt")] }]
 }
 ```
 
@@ -116,8 +117,10 @@ cat file.txt | grep foo
 AST:
 ```
 Pipeline {
-    commands: [Command { name: "cat", args: ["file.txt"], redirects: [] },
-               Command { name: "grep", args: ["foo"], redirects: [] }],
+    commands: [
+        Command { name: [Literal("cat")], args: [[Literal("file.txt")]], redirects: [] },
+        Command { name: [Literal("grep")], args: [[Literal("foo")]], redirects: [] },
+    ],
     background: false
 }
 ```
@@ -129,17 +132,29 @@ make && echo done
 AST:
 ```
 Logical {
-    left: Command { name: "make", args: [], redirects: [] },
-    op: AND,
-    right: Command { name: "echo", args: ["done"], redirects: [] }
+    left: Command { name: [Literal("make")], args: [], redirects: [] },
+    op: And,
+    right: Command { name: [Literal("echo")], args: [[Literal("done")]], redirects: [] }
 }
 ```
 
 ---
 
-## 7. Future Extensions
-- Environment variable expansion nodes
-- Command substitution nodes
+## 7. Word Representation
+All word-like fields (`name`, `args`, `target`) use `Vec<WordPart>` instead of `String`.
+This preserves quoting and variable information through parsing so the executor can expand them correctly.
+
+```rust
+pub enum WordPart {
+    Literal(String),        // unquoted literal text
+    SingleQuoted(String),   // '...' — no expansion
+    DoubleQuoted(String),   // "..." — variable expansion applies
+    Variable(String),       // $VAR
+}
+```
+
+## 8. Future Extensions
+- Command substitution nodes `$(...)`
 - Here-document body nodes
 - Support for job control nodes
 
