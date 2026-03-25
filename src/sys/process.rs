@@ -11,7 +11,6 @@ pub fn fork() -> Result<Pid, std::io::Error> {
     } else {
         Ok(pid)
     }
-    
 }
 
 pub fn execve(path: &str, args: &[&str], env: &[&str]) -> Result<(), std::io::Error> {

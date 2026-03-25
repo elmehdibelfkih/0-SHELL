@@ -1,4 +1,7 @@
-use zero_shell::lexer::{lexer::Lexer, token::{Token, WordPart}};
+use zero_shell::lexer::{
+    lexer::Lexer,
+    token::{Token, WordPart},
+};
 
 #[test]
 fn test_next_token() {

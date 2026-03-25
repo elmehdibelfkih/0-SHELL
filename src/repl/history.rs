@@ -69,7 +69,12 @@ impl History {
             self.entries.drain(0..overflow);
             self.current_index = self.entries.len();
             if let Some(path) = &self.path {
-                if let Ok(mut file) = OpenOptions::new().create(true).write(true).truncate(true).open(path) {
+                if let Ok(mut file) = OpenOptions::new()
+                    .create(true)
+                    .write(true)
+                    .truncate(true)
+                    .open(path)
+                {
                     for entry in &self.entries {
                         if let Err(e) = writeln!(file, "{}", entry) {
                             eprintln!("Failed to write to history file: {}", e);

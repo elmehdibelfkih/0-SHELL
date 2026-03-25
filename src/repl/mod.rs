@@ -1,13 +1,13 @@
+pub mod completion;
 pub mod history;
 pub mod prompt;
 pub mod reader;
-pub mod completion;
 
-use crate::util::env::Env;
+use self::completion::Completer;
 use self::history::History;
 use self::prompt::Prompt;
 use self::reader::LineReader;
-use self::completion::Completer;
+use crate::util::env::Env;
 use crate::util::input;
 use std::io;
 
@@ -32,9 +32,9 @@ impl Repl {
         let mut full_line = String::new();
 
         self.prompt.set_continuation(false);
-        let first_line = self
-            .reader
-            .read_event(&mut self.history, &self.prompt, &self.completer, env)?;
+        let first_line =
+            self.reader
+                .read_event(&mut self.history, &self.prompt, &self.completer, env)?;
         match first_line {
             Some(line) => {
                 full_line.push_str(&line);
@@ -45,13 +45,14 @@ impl Repl {
         while !input::is_line_complete(&full_line) {
             full_line.push('\n');
             self.prompt.set_continuation(true);
-            match self.reader.read_event(&mut self.history, &self.prompt, &self.completer, env)? {
+            match self
+                .reader
+                .read_event(&mut self.history, &self.prompt, &self.completer, env)?
+            {
                 Some(next_part) => {
                     full_line.push_str(&next_part);
                 }
                 None => {
-                    // User pressed Ctrl+D on an empty continuation line.
-                    // Ignore it and just show the continuation prompt again.
                     continue;
                 }
             }
@@ -61,10 +62,9 @@ impl Repl {
 
         if !full_line.trim().is_empty() {
             self.history.add(full_line.clone());
-            println!("{}", full_line);
+            println!("{}", full_line.replace("\n", "\r\n"));
         }
 
         Ok(Some(full_line))
     }
 }
- 

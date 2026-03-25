@@ -1,7 +1,7 @@
+use crate::util::env::Env;
 use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
-use crate::util::env::Env;
 
 /// Searches for executable commands in the PATH that match a given prefix.
 pub fn find_command_completions(prefix: &str, env: &Env) -> Vec<String> {

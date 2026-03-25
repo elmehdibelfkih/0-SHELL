@@ -1,4 +1,4 @@
-use libc::{sigaction, sigemptyset, SA_RESTART, SIG_IGN};
+use libc::{SA_RESTART, SIG_IGN, sigaction, sigemptyset};
 use std::io;
 use std::mem;
 use std::ptr;
@@ -22,13 +22,13 @@ use std::ptr;
 pub fn ignore_signal(signum: libc::c_int) -> io::Result<()> {
     unsafe {
         let mut sa: sigaction = mem::zeroed();
-        
+
         // Set the action to Ignore
         sa.sa_sigaction = SIG_IGN;
-        
+
         // Initialize an empty signal mask
         sigemptyset(&mut sa.sa_mask);
-        
+
         // Restart interruptible system calls (like read) if interrupted
         sa.sa_flags = SA_RESTART;
 

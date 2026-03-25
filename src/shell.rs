@@ -79,7 +79,8 @@ impl Shell {
                 let mut lexer = Lexer::new(&line);
                 loop {
                     let token = lexer.next_token();
-                    println!("{:?}", token);
+                    let token_str = format!("{:?}", token);
+                    println!("{}", token_str.replace("\n", "\r\n"));
                     if token == Token::Eof {
                         break;
                     }
@@ -99,7 +100,8 @@ impl Shell {
                 let mut lexer = Lexer::new(line.trim());
                 loop {
                     let token = lexer.next_token();
-                    println!("{:?}", token);
+                    let token_str = format!("{:?}", token);
+                    println!("{}", token_str.replace("\n", "\r\n"));
                     if token == Token::Eof {
                         break;
                     }

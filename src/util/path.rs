@@ -33,7 +33,11 @@ fn split_path_and_part(line: &str) -> (PathBuf, String) {
         } else {
             parent.to_path_buf()
         };
-        let part = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+        let part = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
         (dir, part)
     } else {
         (PathBuf::from("."), last_word.to_string())

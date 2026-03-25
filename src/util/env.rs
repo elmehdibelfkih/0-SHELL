@@ -22,10 +22,7 @@ impl Env {
             vars.insert("PWD".to_string(), pwd.display().to_string());
         }
 
-        Self {
-            vars,
-            exit_code: 0,
-        }
+        Self { vars, exit_code: 0 }
     }
 
     pub fn set(&mut self, key: &str, value: String) {

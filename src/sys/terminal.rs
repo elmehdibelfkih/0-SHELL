@@ -1,4 +1,7 @@
-use libc::{termios, tcgetattr, tcsetattr, TCSAFLUSH, STDIN_FILENO, ECHO, ICANON, ISIG, IXON, IEXTEN, ICRNL, OPOST, VMIN, VTIME};
+use libc::{
+    ECHO, ICANON, ICRNL, IEXTEN, ISIG, IXON, OPOST, STDIN_FILENO, TCSAFLUSH, VMIN, VTIME,
+    tcgetattr, tcsetattr, termios,
+};
 use std::io::{self};
 
 pub struct Terminal {
@@ -12,7 +15,9 @@ impl Terminal {
             if tcgetattr(STDIN_FILENO, &mut term) == -1 {
                 return Err(io::Error::last_os_error());
             }
-            Ok(Terminal { original_termios: term })
+            Ok(Terminal {
+                original_termios: term,
+            })
         }
     }
 

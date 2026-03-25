@@ -1,5 +1,4 @@
-
-use crate::util::{command, path, env::Env};
+use crate::util::{command, env::Env, path};
 
 pub struct Completer {}
 

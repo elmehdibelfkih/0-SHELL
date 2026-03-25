@@ -54,11 +54,7 @@ impl Prompt {
         let git_info: Option<(String, bool)> = self.get_git_info(env);
 
         let git_part = if let Some((branch, is_dirty)) = git_info {
-            let dirty_indicator = if is_dirty {
-                " \x1b[33m✗\x1b[0m"
-            } else {
-                ""
-            };
+            let dirty_indicator = if is_dirty { " \x1b[33m✗\x1b[0m" } else { "" };
 
             format!(
                 " \x1b[1;34mgit:(\x1b[0m\x1b[1;31m{}\x1b[0m\x1b[1;34m){}\x1b[0m",

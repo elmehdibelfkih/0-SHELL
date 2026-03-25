@@ -1,5 +1,3 @@
-//! Utilities for handling and validating user input.
-
 pub fn is_line_complete(line: &str) -> bool {
     let mut in_single_quotes = false;
     let mut in_double_quotes = false;
