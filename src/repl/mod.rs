@@ -62,7 +62,7 @@ impl Repl {
 
         if !full_line.trim().is_empty() {
             self.history.add(full_line.clone());
-            println!("{}", full_line.replace("\n", "\r\n"));
+            // println!("{}", full_line.replace("\n", "\r\n"));
         }
 
         Ok(Some(full_line))

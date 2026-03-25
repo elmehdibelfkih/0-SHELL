@@ -111,15 +111,14 @@ impl<'a> Lexer<'a> {
         token
     }
 
-    /// Reads a contiguous word, which may be composed of literals,
-    /// quoted sections, and variables.
+
     fn read_word(&mut self) -> Token {
         let mut parts = Vec::new();
 
         while self.is_word_char(self.ch) {
             match self.ch {
                 b'\'' => {
-                    self.read_char(); // Consume the opening quote
+                    self.read_char(); 
                     let start = self.position;
                     while self.ch != b'\'' && self.ch != 0 {
                         self.read_char();
@@ -129,16 +128,13 @@ impl<'a> Lexer<'a> {
                     parts.push(WordPart::SingleQuoted(literal));
 
                     if self.ch == b'\'' {
-                        self.read_char(); // Consume the closing quote
+                        self.read_char();
                     }
                 }
                 b'"' => {
-                    self.read_char(); // Consume the opening quote
+                    self.read_char(); 
                     let start = self.position;
                     while self.ch != b'"' && self.ch != 0 {
-                        // Inside double quotes, we could have variable expansion,
-                        // so a more complex parser would be needed here.
-                        // For now, we treat it as a single block.
                         self.read_char();
                     }
                     let literal =
@@ -146,13 +142,12 @@ impl<'a> Lexer<'a> {
                     parts.push(WordPart::DoubleQuoted(literal));
 
                     if self.ch == b'"' {
-                        self.read_char(); // Consume the closing quote
+                        self.read_char();
                     }
                 }
                 b'$' => {
-                    self.read_char(); // Consume the '$'
+                    self.read_char();
                     let start = self.position;
-                    // Handle variable names (simple version: alphanumeric + '_')
                     while self.ch.is_ascii_alphanumeric() || self.ch == b'_' {
                         self.read_char();
                     }
@@ -161,7 +156,6 @@ impl<'a> Lexer<'a> {
                     parts.push(WordPart::Variable(var_name));
                 }
                 _ => {
-                    // It's a literal part of the word.
                     let start = self.position;
                     while self.is_literal_char(self.ch) {
                         self.read_char();
@@ -173,8 +167,6 @@ impl<'a> Lexer<'a> {
             }
         }
 
-        // Handle standalone numbers, this is a bit of a hack here.
-        // If we have a single literal part which is a number, we can return a Number token.
         if parts.len() == 1 {
             if let WordPart::Literal(s) = &parts[0] {
                 if let Ok(num) = s.parse::<u32>() {
@@ -193,20 +185,15 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    /// Checks if a character can be part of a word.
-    /// In a shell, almost anything that isn't a delimiter or whitespace can be.
     fn is_word_char(&self, ch: u8) -> bool {
         !ch.is_ascii_whitespace() && ch != 0 && !self.is_operator_char(ch) && ch != b'\n'
     }
 
-    /// Checks if a character is a special operator that delimits words.
     fn is_operator_char(&self, ch: u8) -> bool {
         matches!(ch, b'|' | b'&' | b';' | b'(' | b')' | b'<' | b'>')
     }
 
-    /// Checks if a character is part of a literal (unquoted) section of a word.
     fn is_literal_char(&self, ch: u8) -> bool {
-        // A literal runs until whitespace, an operator, or a character with special meaning.
         self.is_word_char(ch) && ch != b'\'' && ch != b'"' && ch != b'$'
     }
 

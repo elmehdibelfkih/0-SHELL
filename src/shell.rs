@@ -1,7 +1,6 @@
 use crate::error::ShellError;
 use crate::job::JobControl;
-use crate::lexer::lexer::Lexer;
-use crate::lexer::token::Token;
+use crate::parser::parser::Parser;
 use crate::repl::Repl;
 use crate::sys::Terminal;
 use crate::util::env::Env;
@@ -76,18 +75,15 @@ impl Shell {
                     continue;
                 }
 
-                let mut lexer = Lexer::new(&line);
-                loop {
-                    let token = lexer.next_token();
-                    let token_str = format!("{:?}", token);
-                    println!("\r{}", token_str);
-                    if token == Token::Eof {
-                        break;
+                match Parser::new(&line).parse() {
+                    Ok(node) => {
+                        let output = node.to_string().replace('\n', "\r\n");
+                        print!("\r{}", output);
                     }
-
-                    // todo: remove me
-                    self.env.set_exit_code(0);
+                    Err(e) => println!("\rparse error: {}", e),
                 }
+
+                self.env.set_exit_code(0);
             }
         } else {
             let stdin = io::stdin();
@@ -97,14 +93,9 @@ impl Shell {
                     continue;
                 }
 
-                let mut lexer = Lexer::new(line.trim());
-                loop {
-                    let token = lexer.next_token();
-                    let token_str = format!("{:?}", token);
-                    println!("{}", token_str.replace("\n", "\r\n"));
-                    if token == Token::Eof {
-                        break;
-                    }
+                match Parser::new(line.trim()).parse() {
+                    Ok(node) => println!("{}", node),
+                    Err(e)   => eprintln!("parse error: {}", e),
                 }
             }
         }

@@ -15,7 +15,6 @@ The AST is pure data: it must contain no logic, no syscalls, and no side-effects
 | Node::Pipeline | Sequence of commands connected by `\|` |
 | Node::Logical | Logical operations: `&&` or `\|\|` |
 | Node::Sequence | Sequential execution separated by `;` |
-| Node::Redirection | I/O redirection `<`, `>`, `>>`, `<<` |
 | Node::Subshell | Subshell `( ... )` |
 
 ---
@@ -153,6 +152,8 @@ pub enum WordPart {
 }
 ```
 
+---
+
 ## 8. Future Extensions
 - Command substitution nodes `$(...)`
 - Here-document body nodes
@@ -160,7 +161,7 @@ pub enum WordPart {
 
 ---
 
-## 8. Summary
+## 9. Summary
 The AST defines the **semantic structure of the shell input**.  
 - Each node is typed  
 - Maps directly to execution logic  
