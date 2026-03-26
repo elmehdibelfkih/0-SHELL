@@ -1,7 +1,4 @@
-use zero_shell::ast::node::{Logical, Node, Pipeline, Sequence, Subshell};
-use zero_shell::ast::command::Command;
-use zero_shell::ast::operator::LogicalOp;
-use zero_shell::ast::redirection::{RedirType, Redirection};
+use zero_shell::ast::node::{Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence, Subshell};
 use zero_shell::lexer::token::WordPart;
 use zero_shell::parser::parser::Parser;
 
@@ -354,4 +351,353 @@ fn test_error_redirect_missing_target() {
 fn test_error_empty_input() {
     let result = Parser::new("").parse();
     assert!(result.is_err());
+}
+
+// ── background precedence (regression for the & scoping bug) ─────────────────
+
+#[test]
+fn test_background_binds_tighter_than_sequence() {
+    // a ; b & c  must parse as  a ; (b &) ; c  — NOT  (a ; b) & c
+    assert_eq!(
+        parse("a ; b & c"),
+        Node::Sequence(Sequence {
+            commands: vec![
+                cmd("a", &[]),
+                Node::Sequence(Sequence {
+                    commands: vec![
+                        Node::Pipeline(Pipeline { commands: vec![cmd("b", &[])], background: true }),
+                        cmd("c", &[]),
+                    ],
+                }),
+            ],
+        })
+    );
+}
+
+#[test]
+fn test_background_only_grabs_preceding_andor() {
+    // ls | error | cat > mehdi ; fes && howa & l3id
+    // must parse as:
+    //   Sequence[
+    //     Pipeline[ls, error, cat > mehdi],
+    //     Sequence[
+    //       Pipeline[background: Logical[fes && howa]],
+    //       l3id
+    //     ]
+    //   ]
+    assert_eq!(
+        parse("ls | error | cat > mehdi ; fes && howa & l3id"),
+        Node::Sequence(Sequence {
+            commands: vec![
+                Node::Pipeline(Pipeline {
+                    commands: vec![
+                        cmd("ls", &[]),
+                        cmd("error", &[]),
+                        Node::Command(Command {
+                            name: lit("cat"),
+                            args: vec![],
+                            redirects: vec![Redirection {
+                                fd: None,
+                                kind: RedirType::Out,
+                                target: lit("mehdi"),
+                            }],
+                        }),
+                    ],
+                    background: false,
+                }),
+                Node::Sequence(Sequence {
+                    commands: vec![
+                        Node::Pipeline(Pipeline {
+                            commands: vec![
+                                Node::Logical(Logical {
+                                    left: Box::new(cmd("fes", &[])),
+                                    op: LogicalOp::And,
+                                    right: Box::new(cmd("howa", &[])),
+                                }),
+                            ],
+                            background: true,
+                        }),
+                        cmd("l3id", &[]),
+                    ],
+                }),
+            ],
+        })
+    );
+}
+
+#[test]
+fn test_background_then_sequence() {
+    // a & b ; c
+    // & (bp15) grabs `a`, then parse_expression(10) returns `b` (stops at ; which is not >10)
+    // Background led returns Sequence[(a &), b]
+    // Outer loop sees ; (bp10 > 0), Sequence led flattens into Sequence[(a &), b, c]
+    assert_eq!(
+        parse("a & b ; c"),
+        Node::Sequence(Sequence {
+            commands: vec![
+                Node::Pipeline(Pipeline { commands: vec![cmd("a", &[])], background: true }),
+                cmd("b", &[]),
+                cmd("c", &[]),
+            ],
+        })
+    );
+}
+
+// ── word parts ────────────────────────────────────────────────────────────────
+
+#[test]
+fn test_single_quoted_arg() {
+    assert_eq!(
+        parse("echo 'hello world'"),
+        Node::Command(Command {
+            name: lit("echo"),
+            args: vec![vec![WordPart::SingleQuoted("hello world".to_string())]],
+            redirects: vec![],
+        })
+    );
+}
+
+#[test]
+fn test_double_quoted_arg() {
+    assert_eq!(
+        parse("echo \"hello world\""),
+        Node::Command(Command {
+            name: lit("echo"),
+            args: vec![vec![WordPart::DoubleQuoted("hello world".to_string())]],
+            redirects: vec![],
+        })
+    );
+}
+
+#[test]
+fn test_variable_arg() {
+    assert_eq!(
+        parse("echo $HOME"),
+        Node::Command(Command {
+            name: lit("echo"),
+            args: vec![vec![WordPart::Variable("HOME".to_string())]],
+            redirects: vec![],
+        })
+    );
+}
+
+#[test]
+fn test_mixed_word_parts_in_arg() {
+    // echo "hello"$USER  →  one arg with two parts: DoubleQuoted + Variable
+    assert_eq!(
+        parse("echo \"hello\"$USER"),
+        Node::Command(Command {
+            name: lit("echo"),
+            args: vec![vec![
+                WordPart::DoubleQuoted("hello".to_string()),
+                WordPart::Variable("USER".to_string()),
+            ]],
+            redirects: vec![],
+        })
+    );
+}
+
+#[test]
+fn test_variable_redirect_target() {
+    // cat > $OUTFILE  — variable in redirect target
+    assert_eq!(
+        parse("cat > $OUTFILE"),
+        Node::Command(Command {
+            name: lit("cat"),
+            args: vec![],
+            redirects: vec![Redirection {
+                fd: None,
+                kind: RedirType::Out,
+                target: vec![WordPart::Variable("OUTFILE".to_string())],
+            }],
+        })
+    );
+}
+
+// ── complex real-world commands ───────────────────────────────────────────────
+
+#[test]
+fn test_pipeline_with_redirects_on_last() {
+    // cat file | grep foo > out.txt
+    assert_eq!(
+        parse("cat file | grep foo > out.txt"),
+        Node::Pipeline(Pipeline {
+            commands: vec![
+                cmd("cat", &["file"]),
+                Node::Command(Command {
+                    name: lit("grep"),
+                    args: vec![lit("foo")],
+                    redirects: vec![Redirection {
+                        fd: None,
+                        kind: RedirType::Out,
+                        target: lit("out.txt"),
+                    }],
+                }),
+            ],
+            background: false,
+        })
+    );
+}
+
+#[test]
+fn test_pipeline_with_stderr_redirect() {
+    // cmd 2> err.txt | grep foo
+    assert_eq!(
+        parse("cmd 2> err.txt | grep foo"),
+        Node::Pipeline(Pipeline {
+            commands: vec![
+                Node::Command(Command {
+                    name: lit("cmd"),
+                    args: vec![],
+                    redirects: vec![Redirection {
+                        fd: Some(2),
+                        kind: RedirType::Out,
+                        target: lit("err.txt"),
+                    }],
+                }),
+                cmd("grep", &["foo"]),
+            ],
+            background: false,
+        })
+    );
+}
+
+#[test]
+fn test_logical_chain_and_or() {
+    // a && b || c  →  (a && b) || c  (left-associative, same precedence)
+    assert_eq!(
+        parse("a && b || c"),
+        Node::Logical(Logical {
+            left: Box::new(Node::Logical(Logical {
+                left:  Box::new(cmd("a", &[])),
+                op:    LogicalOp::And,
+                right: Box::new(cmd("b", &[])),
+            })),
+            op:    LogicalOp::Or,
+            right: Box::new(cmd("c", &[])),
+        })
+    );
+}
+
+#[test]
+fn test_sequence_with_logical_and_pipeline() {
+    // ls | grep foo && echo ok ; exit 1
+    // pipe binds tightest → (ls | grep foo)
+    // && next           → (ls | grep foo) && echo ok
+    // ; last            → ((ls | grep foo) && echo ok) ; exit 1
+    assert_eq!(
+        parse("ls | grep foo && echo ok ; exit 1"),
+        Node::Sequence(Sequence {
+            commands: vec![
+                Node::Logical(Logical {
+                    left: Box::new(Node::Pipeline(Pipeline {
+                        commands: vec![cmd("ls", &[]), cmd("grep", &["foo"])],
+                        background: false,
+                    })),
+                    op: LogicalOp::And,
+                    right: Box::new(cmd("echo", &["ok"])),
+                }),
+                cmd("exit", &["1"]),
+            ],
+        })
+    );
+}
+
+#[test]
+fn test_nested_subshell() {
+    // ((ls))
+    assert_eq!(
+        parse("((ls))"),
+        Node::Subshell(Subshell {
+            body: Box::new(Node::Subshell(Subshell {
+                body: Box::new(cmd("ls", &[])),
+                redirects: vec![],
+                background: false,
+            })),
+            redirects: vec![],
+            background: false,
+        })
+    );
+}
+
+#[test]
+fn test_subshell_background() {
+    // (ls | grep foo) &
+    assert_eq!(
+        parse("(ls | grep foo) &"),
+        Node::Pipeline(Pipeline {
+            commands: vec![
+                Node::Subshell(Subshell {
+                    body: Box::new(Node::Pipeline(Pipeline {
+                        commands: vec![cmd("ls", &[]), cmd("grep", &["foo"])],
+                        background: false,
+                    })),
+                    redirects: vec![],
+                    background: false,
+                }),
+            ],
+            background: true,
+        })
+    );
+}
+
+#[test]
+fn test_subshell_in_pipeline() {
+    // (cd /tmp && ls) | grep foo
+    assert_eq!(
+        parse("(cd /tmp && ls) | grep foo"),
+        Node::Pipeline(Pipeline {
+            commands: vec![
+                Node::Subshell(Subshell {
+                    body: Box::new(Node::Logical(Logical {
+                        left:  Box::new(cmd("cd", &["/tmp"])),
+                        op:    LogicalOp::And,
+                        right: Box::new(cmd("ls", &[])),
+                    })),
+                    redirects: vec![],
+                    background: false,
+                }),
+                cmd("grep", &["foo"]),
+            ],
+            background: false,
+        })
+    );
+}
+
+// ── error variants ────────────────────────────────────────────────────────────
+
+#[test]
+fn test_error_pipe_at_start() {
+    assert!(Parser::new("| ls").parse().is_err());
+}
+
+#[test]
+fn test_error_pipe_at_end() {
+    assert!(Parser::new("ls |").parse().is_err());
+}
+
+#[test]
+fn test_error_double_pipe_operator() {
+    // || at start is not valid
+    assert!(Parser::new("|| ls").parse().is_err());
+}
+
+#[test]
+fn test_error_and_at_start() {
+    assert!(Parser::new("&& ls").parse().is_err());
+}
+
+#[test]
+fn test_error_sequence_at_start() {
+    assert!(Parser::new("; ls").parse().is_err());
+}
+
+#[test]
+fn test_error_fd_redirect_missing_target() {
+    assert!(Parser::new("cmd 2>").parse().is_err());
+}
+
+#[test]
+fn test_error_unclosed_nested_subshell() {
+    assert!(Parser::new("((ls)").parse().is_err());
 }

@@ -1,4 +1,5 @@
-pub mod command;
 pub mod node;
-pub mod operator;
-pub mod redirection;
+
+pub use node::{
+    Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence, Subshell,
+};

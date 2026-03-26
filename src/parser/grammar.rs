@@ -1,7 +1,4 @@
-use crate::ast::command::Command;
-use crate::ast::node::{Logical, Node, Pipeline, Sequence};
-use crate::ast::operator::LogicalOp;
-use crate::ast::redirection::{RedirType, Redirection};
+use crate::ast::node::{Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence};
 use crate::error::parse_error::ParseError;
 use crate::lexer::token::{Token, WordPart};
 use crate::parser::parser::Parser;
@@ -134,7 +131,10 @@ pub fn led(
             Ok(Node::Sequence(Sequence { commands }))
         }
 
-        // Step 7: Background → wrap left as background pipeline, then sequence with right if more follows
+        // Background → wrap left as a background Pipeline.
+        // & binds tighter than ; so left is always a Command, Pipeline, or Logical — never a Sequence.
+        // After backgrounding, if more tokens follow, parse them at Sequence level (bp=10)
+        // and wrap everything in a Sequence — matching POSIX: "a & b" means "(a &) then b".
         Token::Background => {
             let bg_node = Node::Pipeline(Pipeline {
                 commands: match left {
@@ -143,17 +143,14 @@ pub fn led(
                 },
                 background: true,
             });
-            // If more tokens follow (like `;` does), parse the right side and sequence them.
             match parser.peek() {
                 Token::Eof | Token::RParen | Token::Newline => Ok(bg_node),
                 _ => {
-                    let right = parser.parse_expression(right_bp)?;
-                    let mut commands = match bg_node {
-                        Node::Sequence(s) => s.commands,
-                        other => vec![other],
-                    };
-                    commands.push(right);
-                    Ok(Node::Sequence(Sequence { commands }))
+                    // Parse the rest at Sequence binding power so we don't over-consume.
+                    let right = parser.parse_expression(10)?;
+                    Ok(Node::Sequence(Sequence {
+                        commands: vec![bg_node, right],
+                    }))
                 }
             }
         }

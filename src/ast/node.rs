@@ -1,8 +1,24 @@
-use crate::ast::command::Command;
-use crate::ast::operator::LogicalOp;
-use crate::ast::redirection::{RedirType, Redirection};
 use crate::lexer::token::WordPart;
 use std::fmt;
+
+// ── Redirection ───────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum RedirType {
+    In,
+    Out,
+    Append,
+    HereDoc,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Redirection {
+    pub fd: Option<u32>,
+    pub kind: RedirType,
+    pub target: Vec<WordPart>,
+}
+
+// ── Node types ────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Node {
@@ -14,9 +30,22 @@ pub enum Node {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Command {
+    pub name: Vec<WordPart>,
+    pub args: Vec<Vec<WordPart>>,
+    pub redirects: Vec<Redirection>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct Pipeline {
     pub commands: Vec<Node>,
     pub background: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum LogicalOp {
+    And,
+    Or,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -38,7 +67,7 @@ pub struct Subshell {
     pub background: bool,
 }
 
-// ── Display helpers ───────────────────────────────────────────────────────────
+// ── Display ───────────────────────────────────────────────────────────────────
 
 fn fmt_word(parts: &[WordPart]) -> String {
     parts
@@ -54,8 +83,8 @@ fn fmt_word(parts: &[WordPart]) -> String {
 }
 
 fn fmt_redirect(r: &Redirection) -> String {
-    let fd  = r.fd.map(|n| n.to_string()).unwrap_or_default();
-    let op  = match r.kind {
+    let fd = r.fd.map(|n| n.to_string()).unwrap_or_default();
+    let op = match r.kind {
         RedirType::In      => "<",
         RedirType::Out     => ">",
         RedirType::Append  => ">>",
@@ -71,9 +100,9 @@ fn print_tree(
     f: &mut fmt::Formatter<'_>,
 ) -> fmt::Result {
     let trunk = match connector {
-        "" => "",
+        ""     => "",
         "└── " => "    ",
-        _  => "│   ",
+        _      => "│   ",
     };
     let child_pfx = format!("{}{}", prefix, trunk);
 
