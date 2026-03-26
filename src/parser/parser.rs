@@ -11,7 +11,6 @@ pub struct Parser {
 }
 
 impl Parser {
-    /// Runs the lexer on `input`, collects all tokens, and sets the cursor to 0.
     pub fn new(input: &str) -> Self {
         let mut lexer = Lexer::new(input);
         let mut tokens = Vec::new();
@@ -56,15 +55,7 @@ impl Parser {
         }
     }
 
-    /// The Pratt loop. Parses an expression whose operators have binding power
-    /// greater than `min_bp`.
-    ///
-    /// Steps:
-    ///   1. Consume the current token and call `nud` to get the left node.
-    ///   2. Peek at the next token and look up its infix binding power.
-    ///   3. If left_bp <= min_bp, stop and return left.
-    ///   4. Consume the operator and call `led` to extend the left node.
-    ///   5. Repeat from step 2.
+
     pub(crate) fn parse_expression(&mut self, min_bp: u8) -> Result<Node, ParseError> {
         let token = self.advance();
         let mut left = grammar::nud(self, token)?;
