@@ -18,6 +18,11 @@ impl Executor {
 
     pub fn execute(&self, node: &Node, env: &mut Env) -> Result<i32, ExecError> {
         match node {
+            Node::Assign(a) => {
+                let value = expand_word(&a.value, env);
+                env.set(&a.name, value);
+                Ok(0)
+            }
             Node::Command(cmd) => {
                 self.execute_command(&cmd.name, &cmd.args, &cmd.redirects, env)
             }
@@ -68,7 +73,7 @@ impl Executor {
         argv.extend(args.iter().map(String::as_str));
 
         let env_strs: Vec<String> = env
-            .get_vars()
+            .get_exported()
             .iter()
             .map(|(k, v)| format!("{}={}", k, v))
             .collect();

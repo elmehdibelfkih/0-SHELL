@@ -167,6 +167,28 @@ impl<'a> Lexer<'a> {
             }
         }
 
+        if parts.len() >= 1 {
+            if let WordPart::Literal(s) = &parts[0] {
+                if let Some(eq) = s.find('=') {
+                    let name = &s[..eq];
+                    if !name.is_empty()
+                        && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+                    {
+                        let after_eq = s[eq + 1..].to_string();
+                        let name = name.to_string();
+                        let mut value: Vec<WordPart> = Vec::new();
+                        if !after_eq.is_empty() {
+                            value.push(WordPart::Literal(after_eq));
+                        }
+                        // remaining parts after the first literal (quotes, variables)
+                        value.extend_from_slice(&parts[1..]);
+                        return Token::Assign { name, value };
+                    }
+                }
+            }
+        }
+
         if parts.len() == 1 {
             if let WordPart::Literal(s) = &parts[0] {
                 if let Ok(num) = s.parse::<u32>() {

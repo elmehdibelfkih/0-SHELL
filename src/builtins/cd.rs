@@ -24,9 +24,9 @@ pub fn run(args: &[String], env: &mut Env) -> Result<i32, ExecError> {
     }
 
     let old_pwd = env.get("PWD").cloned().unwrap_or_default();
-    env.set("OLDPWD", old_pwd);
+    env.export("OLDPWD", old_pwd);
     let new_pwd = env::current_dir().unwrap().to_string_lossy().to_string();
-    env.set("PWD", new_pwd);
+    env.export("PWD", new_pwd);
 
     Ok(0)
 }

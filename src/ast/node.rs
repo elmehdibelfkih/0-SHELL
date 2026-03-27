@@ -21,7 +21,14 @@ pub struct Redirection {
 // ── Node types ────────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Assign {
+    pub name:  String,
+    pub value: Vec<WordPart>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Node {
+    Assign(Assign),
     Command(Command),
     Pipeline(Pipeline),
     Logical(Logical),
@@ -107,6 +114,17 @@ fn print_tree(
     let child_pfx = format!("{}{}", prefix, trunk);
 
     match node {
+        Node::Assign(a) => {
+            writeln!(
+                f,
+                "{}{}Assign: {}={}",
+                prefix,
+                connector,
+                a.name,
+                fmt_word(&a.value)
+            )
+        }
+
         Node::Command(c) => {
             writeln!(f, "{}{}Command: {}", prefix, connector, fmt_word(&c.name))?;
             let total = c.args.len() + c.redirects.len();

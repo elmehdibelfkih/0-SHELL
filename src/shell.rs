@@ -57,7 +57,7 @@ impl Shell {
                     if parts.len() == 2 {
                         let key = parts[0];
                         let value = parts[1].trim_matches('"');
-                        env.set(key, value.to_string());
+                        env.export(key, value.to_string());
                     }
                 }
             }

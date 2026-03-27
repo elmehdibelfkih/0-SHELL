@@ -1,4 +1,4 @@
-use crate::ast::node::{Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence};
+use crate::ast::node::{Assign, Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence};
 use crate::error::parse_error::ParseError;
 use crate::lexer::token::{Token, WordPart};
 use crate::parser::parser::Parser;
@@ -6,6 +6,8 @@ use crate::parser::parser::Parser;
 
 pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
     match token {
+        Token::Assign { name, value } => Ok(Node::Assign(Assign { name, value })),
+
         Token::Word(parts) => {
             let name = parts;
             let mut args: Vec<Vec<WordPart>> = Vec::new();

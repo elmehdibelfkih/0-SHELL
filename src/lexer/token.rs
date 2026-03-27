@@ -12,6 +12,7 @@ pub enum Token {
     Eof,
     Word(Vec<WordPart>),
     Number(u32),
+    Assign { name: String, value: Vec<WordPart> },
     Pipe,
     And,
     Or,
