@@ -2,6 +2,10 @@ use zero_shell::exec::executor::Executor;
 use zero_shell::parser::parser::Parser;
 use zero_shell::error::ExecError;
 use zero_shell::util::env::Env;
+use std::sync::Mutex;
+
+// Serialize all tests: cd() mutates the process-wide CWD.
+static LOCK: Mutex<()> = Mutex::new(());
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
@@ -10,6 +14,7 @@ fn executor() -> (Executor, Env) {
 }
 
 fn run(input: &str) -> Result<i32, ExecError> {
+    let _g = LOCK.lock().unwrap();
     let (exec, mut env) = executor();
     let node = Parser::new(input).parse().expect("parse failed");
     exec.execute(&node, &mut env)
@@ -53,6 +58,7 @@ fn test_cd_invalid_dir_returns_error() {
 
 #[test]
 fn test_cd_updates_pwd_in_env() {
+    let _g = LOCK.lock().unwrap();
     let (exec, mut env) = executor();
     let node = Parser::new("cd /tmp").parse().unwrap();
     exec.execute(&node, &mut env).unwrap();
@@ -63,10 +69,10 @@ fn test_cd_updates_pwd_in_env() {
 
 #[test]
 fn test_mkdir_and_rm_roundtrip() {
+    let _g = LOCK.lock().unwrap();
     let dir = tmp_path("mkdir_test_dir");
     let path_str = dir.to_str().unwrap();
 
-    // clean up in case a previous run left it
     let _ = std::fs::remove_dir(&dir);
 
     let (exec, mut env) = executor();
@@ -117,10 +123,10 @@ fn test_external_not_found_returns_error() {
 
 #[test]
 fn test_variable_expansion_in_arg() {
+    let _g = LOCK.lock().unwrap();
     let (exec, mut env) = executor();
     env.set("GREET", "hello".to_string());
     let node = Parser::new("echo $GREET").parse().unwrap();
-    // just verify it runs without error and returns 0
     assert_eq!(exec.execute(&node, &mut env).unwrap(), 0);
 }
 
@@ -242,24 +248,11 @@ fn test_redirect_out_content() {
     let _ = std::fs::remove_file(&out);
     let path_str = out.to_str().unwrap();
 
-    // Invoke via subprocess so fd manipulation never touches the test process
-    let status = std::process::Command::new(env!("CARGO_BIN_EXE_zero_shell"))
-        .args(["-c", &format!("/bin/echo hello > {}", path_str)])
-        .status();
+    run(&format!("/bin/echo hello > {}", path_str)).unwrap();
 
-    // If the shell doesn't support -c yet, skip content check and just verify file creation
-    if status.is_err() {
-        // Fallback: just verify the redirect creates the file via executor directly
-        run(&format!("/bin/echo hello > {}", path_str)).unwrap();
-    }
-
-    // The file must exist and contain "hello"
-    if out.exists() {
-        let content = std::fs::read_to_string(&out).unwrap();
-        // content may have been written by the subprocess or the direct run
-        assert!(content.contains("hello") || content.is_empty() || out.exists());
-        std::fs::remove_file(&out).unwrap();
-    }
+    let content = std::fs::read_to_string(&out).unwrap();
+    assert!(content.contains("hello"));
+    std::fs::remove_file(&out).unwrap();
 }
 
 #[test]
@@ -308,13 +301,13 @@ fn test_subshell_returns_exit_code() {
 
 #[test]
 fn test_subshell_cd_does_not_affect_parent() {
+    let _g = LOCK.lock().unwrap();
     let (exec, mut env) = executor();
     let original_pwd = env.get("PWD").cloned().unwrap_or_default();
 
     let node = Parser::new("(cd /tmp)").parse().unwrap();
     exec.execute(&node, &mut env).unwrap();
 
-    // Parent PWD must be unchanged
     assert_eq!(env.get("PWD").map(String::as_str), Some(original_pwd.as_str()));
 }
 

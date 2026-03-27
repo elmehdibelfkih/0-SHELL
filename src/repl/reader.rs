@@ -55,7 +55,7 @@ impl LineReader {
             stdout,
             "{}{}",
             prompt_text,
-            self.buffer.replace("\n", "\r\n")
+            self.buffer
         )?;
 
         self.last_rendered_lines = self.buffer.lines().count().max(1);
@@ -117,7 +117,7 @@ impl LineReader {
             match byte[0] {
                 3 => {
                     // Ctrl-C
-                    io::stdout().write_all(b"\r\n")?;
+                    io::stdout().write_all(b"\n")?;
                     io::stdout().flush()?;
                     env.set_exit_code(error::exit_status::TERMINATED_BY_CTRL_C);
                     return Ok(Some(String::new()));
