@@ -10,14 +10,12 @@ impl Env {
     pub fn new() -> Self {
         let mut vars: HashMap<String, String> = env::vars().collect();
 
-        // Increment shell level
         let shlvl = vars
             .get("SHLVL")
             .and_then(|s| s.parse::<i32>().ok())
             .unwrap_or(0);
         vars.insert("SHLVL".to_string(), (shlvl + 1).to_string());
 
-        // Set PWD
         if let Ok(pwd) = env::current_dir() {
             vars.insert("PWD".to_string(), pwd.display().to_string());
         }

@@ -1,4 +1,6 @@
 use crate::error::ShellError;
+use crate::error::ExecError;
+use crate::exec::executor::Executor;
 use crate::job::JobControl;
 use crate::parser::parser::Parser;
 use crate::repl::Repl;
@@ -14,6 +16,7 @@ pub struct Shell {
     repl: Repl,
     job_control: JobControl,
     env: Env,
+    executor: Executor,
 }
 
 impl Shell {
@@ -38,6 +41,7 @@ impl Shell {
             repl,
             job_control,
             env,
+            executor: Executor::new(),
         })
     }
 
@@ -76,14 +80,24 @@ impl Shell {
                 }
 
                 match Parser::new(&line).parse() {
-                    Ok(node) => {
-                        let output = node.to_string().replace('\n', "\r\n");
-                        print!("\r{}", output);
+                        Ok(node) => {
+                            match self.executor.execute(&node, &mut self.env) {
+                                Ok(code) => self.env.set_exit_code(code),
+                                Err(ExecError::ExitShell(code)) => {
+                                    self.env.set_exit_code(code);
+                                    break;
+                                }
+                                Err(e) => {
+                                    eprint!("\r{}", e);
+                                    self.env.set_exit_code(1);
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            eprint!("\rparse error: {}\r\n", e);
+                            self.env.set_exit_code(1);
+                        }
                     }
-                    Err(e) => println!("\rparse error: {}", e),
-                }
-
-                self.env.set_exit_code(0);
             }
         } else {
             let stdin = io::stdin();
@@ -94,8 +108,23 @@ impl Shell {
                 }
 
                 match Parser::new(line.trim()).parse() {
-                    Ok(node) => println!("{}", node),
-                    Err(e)   => eprintln!("parse error: {}", e),
+                    Ok(node) => {
+                        match self.executor.execute(&node, &mut self.env) {
+                            Ok(code) => self.env.set_exit_code(code),
+                            Err(ExecError::ExitShell(code)) => {
+                                self.env.set_exit_code(code);
+                                break;
+                            }
+                            Err(e) => {
+                                eprintln!("{}", e);
+                                self.env.set_exit_code(1);
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("parse error: {}", e);
+                        self.env.set_exit_code(1);
+                    }
                 }
             }
         }

@@ -5,6 +5,22 @@ This document defines the **Abstract Syntax Tree (AST)** nodes for 0-shell. Each
 
 The AST is pure data: it must contain no logic, no syscalls, and no side-effects.
 
+**Status: ✅ Implemented** — `src/ast/node.rs`
+
+---
+
+## 2. File Structure
+
+```
+src/ast/
+├── mod.rs      re-exports all types flat
+└── node.rs     all types: RedirType, Redirection, Command, LogicalOp,
+                            Node, Pipeline, Logical, Sequence, Subshell,
+                            Display impl
+```
+
+All types are re-exported from `crate::ast` so callers write `use crate::ast::Node` not `use crate::ast::node::Node`.
+
 ---
 
 ## 2. Node Overview

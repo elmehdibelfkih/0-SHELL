@@ -1,7 +1,3 @@
-// use std::ptr::null;
-
-// This module would contain functions, not structs, that wrap unsafe syscalls.
-// /`/ src/sys/process.rs`
 pub type Pid = libc::pid_t;
 
 pub fn fork() -> Result<Pid, std::io::Error> {

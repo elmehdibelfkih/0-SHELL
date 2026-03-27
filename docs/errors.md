@@ -24,25 +24,33 @@ The error handling system relies on the `thiserror` crate to reduce boilerplate 
 
 ### 3.1 `ShellError` (`src/error/shell_error.rs`)
 
-`ShellError` is the main error type for the shell. It is an enum that can represent all possible errors that can occur during the shell's operation.
+`ShellError` is the top-level error type for the shell. All subsystem errors convert into it.
 
 **Variants:**
-- `Io(#[from] std::io::Error)`: Wraps a standard I/O error. The `#[from]` attribute allows for automatic conversion from `std::io::Error` into a `ShellError`.
-- `CommandNotFound(String)`: Represents an error where a command entered by the user could not be found.
+- `Io(#[from] std::io::Error)`: Wraps a standard I/O error.
+- `CommandNotFound(String)`: A command entered by the user could not be found.
+- `Exec(#[from] ExecError)`: Wraps any execution error. The `#[from]` attribute allows automatic conversion from `ExecError` via `?`.
 
 ### 3.2 `ParseError` (`src/error/parse_error.rs`)
 
 `ParseError` is used for errors that occur during the parsing of user input.
 
 **Variants:**
-- `UnexpectedToken(String)`: Indicates that the parser encountered a token that it did not expect.
+- `UnexpectedToken(String)`: The parser encountered a token it did not expect.
+- `InvalidRedirection`: Expected a word after a redirect operator.
+- `UnclosedSubshell`: Missing closing `)`.
+- `UnexpectedEof`: Input ended before the expression was complete.
 
 ### 3.3 `ExecError` (`src/error/exec_error.rs`)
 
-`ExecError` is used for errors that occur during the execution of a command.
+`ExecError` covers all failures that occur during AST execution.
 
 **Variants:**
-- `CommandNotFound(String)`: This is similar to the `ShellError` variant, but it is used specifically within the execution context. It can be converted into a `ShellError` when propagated up to the shell's core.
+- `CommandNotFound(String)`: The command could not be located in `PATH`. Exit code 127.
+- `PermissionDenied(String)`: The command exists but is not executable. Exit code 126.
+- `BadRedirection(String)`: A redirection target could not be opened.
+- `Io(#[from] std::io::Error)`: Wraps I/O failures from syscalls (open, read, write, pipe).
+- `ExitShell(i32)`: Raised by the `exit` builtin to signal the shell to terminate with the given code. This is not a real error — the shell core catches it to break the REPL loop cleanly.
 
 ---
 
@@ -73,21 +81,24 @@ pub enum ExecError {
     #[error("Command not found: {0}")]
     CommandNotFound(String),
     #[error("Permission denied: {0}")]
-    PermissionDenied(String), // New error variant
+    PermissionDenied(String),
+    #[error("Bad redirection: {0}")]
+    BadRedirection(String),
+    #[error("I/O error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("exit: {0}")]
+    ExitShell(i32),
 }
 ```
 
-Now, in the executor, you can return this new error:
+Usage in the executor:
 
 ```rust
-// In src/exec/executor.rs (hypothetical)
 use crate::error::ExecError;
 
-pub fn execute_command(command: &str) -> Result<(), ExecError> {
-    if !has_permission(command) {
-        return Err(ExecError::PermissionDenied(command.to_string()));
-    }
-    // ...
+pub fn open_redirect(path: &str) -> Result<(), ExecError> {
+    std::fs::File::open(path)
+        .map_err(|_| ExecError::BadRedirection(path.to_string()))?;
     Ok(())
 }
 ```

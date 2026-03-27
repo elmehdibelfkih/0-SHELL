@@ -81,7 +81,7 @@ All shell operators are **left-associative**, so `right_bp = left_bp + 1` in eve
 | Token | Left BP | Right BP |
 |-------|---------|----------|
 | `Sequence` `;` | 10 | 11 |
-| `Background` `&` | 10 | 11 |
+| `Background` `&` | 15 | 16 |
 | `And` `&&` | 20 | 21 |
 | `Or` `\|\|` | 20 | 21 |
 | `Pipe` `\|` | 30 | 31 |
@@ -151,10 +151,10 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError>
 
 | Token | Action |
 |-------|--------|
-| `Word(parts)` | Parse a full simple command: `parts` become `name`. Loop consuming further `Word` tokens as `args` and redirect operators as `redirects`. Return `Node::Command`. |
-| `Number(n)` | Only valid as an fd prefix before a redirect operator (e.g. `2>`). Peek at the next token — if it is a redirect operator, parse the redirection with fd `n` and attach it to the following command. Otherwise return `ParseError::UnexpectedToken`. |
+| `Word(parts)` | Parse a full simple command: `parts` become `name`. Loop consuming further `Word` and `Number` tokens as `args`, and redirect operators as `redirects`. Return `Node::Command`. |
+| `Number(n)` | Consumed as an fd prefix if the next token is a redirect operator (e.g. `2>`). Otherwise treated as a plain `WordPart::Literal` arg. |
 | `LParen` | Parse a subshell: call `parse_expression(0)` recursively, then `expect(RParen)`. Collect any trailing redirections. Return `Node::Subshell`. |
-| `Eof` / anything else | `ParseError::UnexpectedToken` |
+| `Eof` / anything else | `ParseError::UnexpectedEof` or `ParseError::UnexpectedToken` |
 
 #### `led` — token between two expressions
 
@@ -168,7 +168,7 @@ pub fn led(parser: &mut Parser, left: Node, token: Token, right_bp: u8) -> Resul
 | `And` | Call `parse_expression(right_bp)`. Return `Node::Logical { left, op: And, right }`. |
 | `Or` | Call `parse_expression(right_bp)`. Return `Node::Logical { left, op: Or, right }`. |
 | `Sequence` | Call `parse_expression(right_bp)`. If `left` is already a `Sequence`, push the new node into its `commands` vec. Otherwise create a new `Node::Sequence { commands: [left, right] }`. |
-| `Background` | Mark `left` as background. If `left` is a `Pipeline`, set `background: true`. If `left` is a `Command`, wrap it in `Node::Pipeline { commands: [left], background: true }`. |
+| `Background` | Wrap `left` in `Node::Pipeline { background: true }`. If more tokens follow, parse the rest at bp=10 and wrap both in a `Node::Sequence` — matching POSIX `a & b` semantics. |
 | anything else | `ParseError::UnexpectedToken` |
 
 ---
@@ -250,24 +250,20 @@ Node  (root of the AST)
 
 ## 8. Build Order
 
-Each step is independently testable. Build in this order:
+✅ All steps completed.
 
-| Step | File | What to build |
-|------|------|---------------|
-| 1 | `precedence.rs` | `infix_binding_power` table |
-| 2 | `parser.rs` | `Parser` struct and cursor methods (`peek`, `advance`, `expect`) |
-| 3 | `parser.rs` | `parse_expression` Pratt loop (stub nud/led) |
-| 4 | `grammar.rs` | `nud` for `Word` → `Node::Command`, no redirections yet |
-| 5 | `grammar.rs` | `led` for `Pipe` → `Node::Pipeline` |
-| 6 | `grammar.rs` | `led` for `And` / `Or` → `Node::Logical` |
-| 7 | `grammar.rs` | `led` for `Sequence` / `Background` → `Node::Sequence` |
-| 8 | `grammar.rs` | Redirection parsing inside `nud` |
-| 9 | `grammar.rs` | `nud` for `LParen` → `Node::Subshell` |
-| 10 | `error/parse_error.rs` | Add missing error variants as each step requires them |
-
-After step 4 you can parse `ls -l`.
-After step 5 you can parse `ls | grep foo`.
-After step 7 you can parse `make && echo done ; exit`.
+| Step | File | What to build | Status |
+|------|------|---------------|--------|
+| 1 | `precedence.rs` | `infix_binding_power` table | ✅ Done |
+| 2 | `parser.rs` | `Parser` struct and cursor methods (`peek`, `advance`, `expect`) | ✅ Done |
+| 3 | `parser.rs` | `parse_expression` Pratt loop | ✅ Done |
+| 4 | `grammar.rs` | `nud` for `Word` → `Node::Command`, no redirections | ✅ Done |
+| 5 | `grammar.rs` | `led` for `Pipe` → `Node::Pipeline` | ✅ Done |
+| 6 | `grammar.rs` | `led` for `And` / `Or` → `Node::Logical` | ✅ Done |
+| 7 | `grammar.rs` | `led` for `Sequence` / `Background` → `Node::Sequence` | ✅ Done |
+| 8 | `grammar.rs` | Redirection parsing inside `nud` | ✅ Done |
+| 9 | `grammar.rs` | `nud` for `LParen` → `Node::Subshell` | ✅ Done |
+| 10 | `error/parse_error.rs` | All error variants | ✅ Done |
 
 ---
 

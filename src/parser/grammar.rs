@@ -3,14 +3,9 @@ use crate::error::parse_error::ParseError;
 use crate::lexer::token::{Token, WordPart};
 use crate::parser::parser::Parser;
 
-/// Null denotation — what a token means at the START of an expression.
-///
-/// Implemented per step:
-///   Step 4+8 — Word   → Node::Command
-///   Step 9   — LParen → Node::Subshell
+
 pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
     match token {
-        // Steps 4 + 8: Word → Node::Command
         Token::Word(parts) => {
             let name = parts;
             let mut args: Vec<Vec<WordPart>> = Vec::new();
@@ -25,9 +20,6 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
                     }
                     Token::Number(n) => {
                         let n = *n;
-                        // A number is only valid here as an fd prefix (e.g. 2>).
-                        // If the next token is a redirect op, parse as redirection.
-                        // Otherwise treat as a plain arg.
                         parser.advance();
                         match parser.peek() {
                             Token::RedirectIn
@@ -54,7 +46,6 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
             Ok(Node::Command(Command { name, args, redirects }))
         }
 
-        // Step 9: LParen → Node::Subshell
         Token::LParen => {
             let body = parser.parse_expression(0)?;
             parser.expect(&Token::RParen).map_err(|_| ParseError::UnclosedSubshell)?;
@@ -85,12 +76,6 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
     }
 }
 
-/// Left denotation — what a token means BETWEEN two expressions.
-///
-/// Implemented per step:
-///   Step 5 — Pipe                  → Node::Pipeline
-///   Step 6 — And / Or              → Node::Logical
-///   Step 7 — Sequence / Background → Node::Sequence / Node::Pipeline
 pub fn led(
     parser: &mut Parser,
     left: Node,
@@ -98,7 +83,6 @@ pub fn led(
     right_bp: u8,
 ) -> Result<Node, ParseError> {
     match token {
-        // Step 5: Pipe → Node::Pipeline
         Token::Pipe => {
             let right = parser.parse_expression(right_bp)?;
             let mut commands = match left {
@@ -109,7 +93,6 @@ pub fn led(
             Ok(Node::Pipeline(Pipeline { commands, background: false }))
         }
 
-        // Step 6: And / Or → Node::Logical
         Token::And | Token::Or => {
             let op = if token == Token::And { LogicalOp::And } else { LogicalOp::Or };
             let right = parser.parse_expression(right_bp)?;
@@ -120,7 +103,6 @@ pub fn led(
             }))
         }
 
-        // Step 7: Sequence → Node::Sequence
         Token::Sequence => {
             let right = parser.parse_expression(right_bp)?;
             let mut commands = match left {
@@ -146,7 +128,6 @@ pub fn led(
             match parser.peek() {
                 Token::Eof | Token::RParen | Token::Newline => Ok(bg_node),
                 _ => {
-                    // Parse the rest at Sequence binding power so we don't over-consume.
                     let right = parser.parse_expression(10)?;
                     Ok(Node::Sequence(Sequence {
                         commands: vec![bg_node, right],
@@ -159,9 +140,7 @@ pub fn led(
     }
 }
 
-/// Parses a single redirection after the operator token has been identified.
-/// `fd`  — optional file descriptor prefix (e.g. `2` in `2>`).
-/// `op`  — the redirect operator token already consumed by the caller.
+
 fn parse_redirection(
     parser: &mut Parser,
     fd: Option<u32>,

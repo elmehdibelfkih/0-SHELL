@@ -5,4 +5,8 @@ pub mod signal;
 pub mod terminal;
 pub mod wait;
 
+pub use fd::{close, dup, dup2};
+pub use pipe::pipe;
+pub use process::{Pid, execve, fork};
 pub use terminal::Terminal;
+pub use wait::waitpid;

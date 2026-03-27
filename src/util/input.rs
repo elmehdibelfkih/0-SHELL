@@ -6,7 +6,6 @@ pub fn is_line_complete(line: &str) -> bool {
     while let Some(c) = chars.next() {
         match c {
             '\\' => {
-                // Skip the next character (escaped)
                 chars.next();
             }
             '\'' => {
