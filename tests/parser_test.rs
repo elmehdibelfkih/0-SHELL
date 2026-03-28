@@ -1,4 +1,4 @@
-use zero_shell::ast::node::{Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence, Subshell};
+use zero_shell::ast::node::{Assign, Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence, Subshell};
 use zero_shell::lexer::token::WordPart;
 use zero_shell::parser::parser::Parser;
 
@@ -700,4 +700,89 @@ fn test_error_fd_redirect_missing_target() {
 #[test]
 fn test_error_unclosed_nested_subshell() {
     assert!(Parser::new("((ls)").parse().is_err());
+}
+
+// ── assignment ────────────────────────────────────────────────────────────────
+
+#[test]
+fn test_assign_simple() {
+    assert_eq!(
+        parse("FOO=bar"),
+        Node::Assign(Assign {
+            name: "FOO".into(),
+            value: vec![WordPart::Literal("bar".into())],
+        })
+    );
+}
+
+#[test]
+fn test_assign_empty_value() {
+    assert_eq!(
+        parse("FOO="),
+        Node::Assign(Assign { name: "FOO".into(), value: vec![] })
+    );
+}
+
+#[test]
+fn test_assign_double_quoted_value() {
+    assert_eq!(
+        parse("MSG=\"hello world\""),
+        Node::Assign(Assign {
+            name: "MSG".into(),
+            value: vec![WordPart::DoubleQuoted("hello world".into())],
+        })
+    );
+}
+
+#[test]
+fn test_assign_single_quoted_value() {
+    assert_eq!(
+        parse("MSG='hello world'"),
+        Node::Assign(Assign {
+            name: "MSG".into(),
+            value: vec![WordPart::SingleQuoted("hello world".into())],
+        })
+    );
+}
+
+#[test]
+fn test_assign_variable_value() {
+    assert_eq!(
+        parse("PATH=$HOME"),
+        Node::Assign(Assign {
+            name: "PATH".into(),
+            value: vec![WordPart::Variable("HOME".into())],
+        })
+    );
+}
+
+#[test]
+fn test_assign_in_sequence() {
+    assert_eq!(
+        parse("FOO=bar ; echo hi"),
+        Node::Sequence(Sequence {
+            commands: vec![
+                Node::Assign(Assign {
+                    name: "FOO".into(),
+                    value: vec![WordPart::Literal("bar".into())],
+                }),
+                cmd("echo", &["hi"]),
+            ],
+        })
+    );
+}
+
+#[test]
+fn test_assign_then_logical() {
+    assert_eq!(
+        parse("X=1 && echo ok"),
+        Node::Logical(Logical {
+            left: Box::new(Node::Assign(Assign {
+                name: "X".into(),
+                value: vec![WordPart::Literal("1".into())],
+            })),
+            op: LogicalOp::And,
+            right: Box::new(cmd("echo", &["ok"])),
+        })
+    );
 }

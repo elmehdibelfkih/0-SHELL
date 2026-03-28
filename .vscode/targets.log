@@ -6,7 +6,7 @@ make all --print-data-base --no-builtin-variables --no-builtin-rules --question
 # This is free software: you are free to change and redistribute it.
 # There is NO WARRANTY, to the extent permitted by law.
 
-# Make data base, printed on Fri Mar 27 05:49:59 2026
+# Make data base, printed on Sat Mar 28 16:25:35 2026
 
 # Variables
 
@@ -29,8 +29,6 @@ GDM_LANG = en_US.UTF-8
 # default
 MAKE_COMMAND := make
 # environment
-APPLICATIONINSIGHTS_CONFIGURATION_CONTENT = {}
-# environment
 QT_ACCESSIBILITY = 1
 # automatic
 @D = $(patsubst %/,%,$(dir $@))
@@ -44,6 +42,8 @@ PWD = /home/ebelfkih/Desktop/0-SHELL
 %D = $(patsubst %/,%,$(dir $%))
 # environment
 LSCOLORS = Gxfxcxdxbxegedabagacad
+# environment
+OLDPWD = /home/ebelfkih/Desktop
 # automatic
 ^D = $(patsubst %/,%,$(dir $^))
 # automatic
@@ -55,7 +55,7 @@ LANG = C
 # makefile (from 'Makefile', line 7)
 CONFIG_FILE = $(HOME)/.zeroshrc
 # environment
-XAUTHORITY = /run/user/1000/.mutter-Xwaylandauth.4XLMM3
+XAUTHORITY = /run/user/1000/.mutter-Xwaylandauth.6X54M3
 # default
 .LOADED := 
 # default
@@ -63,15 +63,13 @@ XAUTHORITY = /run/user/1000/.mutter-Xwaylandauth.4XLMM3
 # environment
 MEMORY_PRESSURE_WATCH = /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/session.slice/org.gnome.SettingsDaemon.MediaKeys.service/memory.pressure
 # environment
-GNOME_TERMINAL_SERVICE = :1.106
+GNOME_TERMINAL_SERVICE = :1.108
 # makefile
 MAKEFLAGS = pqrR
 # makefile
 CURDIR := /home/ebelfkih/Desktop/0-SHELL
 # environment
-APPLICATION_INSIGHTS_NO_DIAGNOSTIC_CHANNEL = 1
-# environment
-VSCODE_L10N_BUNDLE_LOCATION = 
+APPLICATION_INSIGHTS_NO_DIAGNOSTIC_CHANNEL = true
 # automatic
 *D = $(patsubst %/,%,$(dir $*))
 # environment
@@ -93,13 +91,13 @@ MAKEFILE_LIST := Makefile
 # environment
 ZSH = /home/ebelfkih/.oh-my-zsh
 # environment
-VSCODE_PID = 3070
+VSCODE_PID = 4142
 # environment
 XDG_SESSION_TYPE = wayland
 # automatic
 ?D = $(patsubst %/,%,$(dir $?))
 # environment
-SESSION_MANAGER = local/192:@/tmp/.ICE-unix/1717,unix/192:/tmp/.ICE-unix/1717
+SESSION_MANAGER = local/192:@/tmp/.ICE-unix/2034,unix/192:/tmp/.ICE-unix/2034
 # automatic
 *F = $(notdir $*)
 # environment
@@ -123,7 +121,7 @@ XMODIFIERS = @im=ibus
 # environment
 SHLVL = 1
 # environment
-GNOME_TERMINAL_SCREEN = /org/gnome/Terminal/screen/aedf65ba_66f1_40a0_b6a2_6c8877bc9505
+GNOME_TERMINAL_SCREEN = /org/gnome/Terminal/screen/4dedc179_8e65_42ae_a9a8_56e2f69275bd
 # environment
 MAKELEVEL := 0
 # default
@@ -168,10 +166,10 @@ GNUMAKEFLAGS :=
 LOGNAME = ebelfkih
 # makefile
 .DEFAULT_GOAL := all
+# environment
+SYSTEMD_EXEC_PID = 2186
+# environment
  
-# environment
-SYSTEMD_EXEC_PID = 1863
-# environment
 DISPLAY = :0
 # environment
 USER = ebelfkih
@@ -191,8 +189,6 @@ GPG_AGENT_INFO = /run/user/1000/gnupg/S.gpg-agent:0:1
 COLORTERM = truecolor
 # environment
 FC_FONTATIONS = 1
-# environment
-VSCODE_DOTNET_INSTALL_TOOL_ORIGINAL_HOME = /home/ebelfkih
 # environment
 XDG_SESSION_CLASS = user
 # environment
@@ -230,7 +226,7 @@ __TELEMETRY_CLIENT_ID = fdebd979-506d-40e1-9b01-60b0932d8314
 # environment
 GDMSESSION = gnome
 # variable set hash-table stats:
-# Load=109/1024=11%, Rehash=0, Collisions=15/142=11%
+# Load=107/1024=10%, Rehash=0, Collisions=14/140=10%
 
 # Pattern-specific Variable Values
 
@@ -350,12 +346,12 @@ install: all
 	done
 	@echo "Installation complete. Open a new terminal or run: source ~/.zshrc"
 
- 
 # Not a target:
 .SUFFIXES:
 #  Implicit rule search has not been done.
 #  Modification time never checked.
 #  File has not been updated.
+ 
 
 .PHONY: all build install uninstall clean
 #  Implicit rule search has not been done.
@@ -376,6 +372,6 @@ install: all
 # strcache performance: lookups = 42 / hit rate = 42%
 # hash-table stats:
 # Load=24/8192=0%, Rehash=0, Collisions=0/42=0%
-# Finished Make data base on Fri Mar 27 05:49:59 2026
+# Finished Make data base on Sat Mar 28 16:25:35 2026
 
  

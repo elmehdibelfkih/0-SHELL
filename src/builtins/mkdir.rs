@@ -4,10 +4,14 @@ use std::fs;
 
 pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
     if args.is_empty() {
-        return Err(ExecError::BadRedirection("mkdir: missing operand".to_string()));
+        eprintln!("mkdir: missing operand");
+        return Ok(1);
     }
-    for path in args {
-        fs::create_dir(path).map_err(|e| ExecError::Io(e))?;
+    for dir in args {
+        fs::create_dir(dir).map_err(|e| match e.kind() {
+            std::io::ErrorKind::PermissionDenied => ExecError::PermissionDenied(dir.clone()),
+            _ => ExecError::Io(e),
+        })?;
     }
     Ok(0)
 }

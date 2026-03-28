@@ -147,13 +147,24 @@ impl<'a> Lexer<'a> {
                 }
                 b'$' => {
                     self.read_char();
-                    let start = self.position;
-                    while self.ch.is_ascii_alphanumeric() || self.ch == b'_' {
+                    // Special single-char variables: $? $$ $0
+                    if matches!(self.ch, b'?' | b'$' | b'0') && {
+                        let next = self.peek_char();
+                        next == 0 || next.is_ascii_whitespace() || self.is_operator_char(next)
+                            || next == b'"' || next == b'\'' || next == b'\n'
+                    } {
+                        let name = (self.ch as char).to_string();
                         self.read_char();
+                        parts.push(WordPart::Variable(name));
+                    } else {
+                        let start = self.position;
+                        while self.ch.is_ascii_alphanumeric() || self.ch == b'_' {
+                            self.read_char();
+                        }
+                        let var_name =
+                            String::from_utf8_lossy(&self.input[start..self.position]).to_string();
+                        parts.push(WordPart::Variable(var_name));
                     }
-                    let var_name =
-                        String::from_utf8_lossy(&self.input[start..self.position]).to_string();
-                    parts.push(WordPart::Variable(var_name));
                 }
                 _ => {
                     let start = self.position;

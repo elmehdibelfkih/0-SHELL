@@ -1,5 +1,5 @@
 use libc::{
-    ECHO, ICANON, ICRNL, IEXTEN, ISIG, IXON, OPOST, STDIN_FILENO, TCSAFLUSH, VMIN, VTIME,
+    ECHO, ICANON, ICRNL, IEXTEN, ISIG, IXON, STDIN_FILENO, TCSAFLUSH, VMIN, VTIME,
     tcgetattr, tcsetattr, termios,
 };
 use std::io::{self};

@@ -85,7 +85,7 @@ fn test_mkdir_and_rm_roundtrip() {
 
 #[test]
 fn test_mkdir_missing_operand_returns_error() {
-    assert!(run("mkdir").is_err());
+    assert_eq!(run("mkdir").unwrap(), 1);
 }
 
 // ── builtin: exit ─────────────────────────────────────────────────────────────
@@ -257,20 +257,21 @@ fn test_redirect_out_content() {
 
 #[test]
 fn test_redirect_append_content() {
-    let out = tmp_path("redir_append2.txt");
-    let _ = std::fs::remove_file(&out);
-    let path_str = out.to_str().unwrap();
+    let out = tempfile::NamedTempFile::new().unwrap();
+    let path_str = out.path().to_str().unwrap().to_string();
 
-    // Write two lines via separate files to avoid parallel fd collision
-    std::fs::write(&out, "line1\n").unwrap();
-    // Append via executor with external echo (forked child, isolated fds)
-    run(&format!("/bin/echo line2 >> {}", path_str)).unwrap();
+    std::fs::write(&path_str, "line1\n").unwrap();
 
-    let content = std::fs::read_to_string(&out).unwrap();
+    {
+        let _g = LOCK.lock().unwrap();
+        let (exec, mut env) = executor();
+        let node = Parser::new(&format!("/bin/echo line2 >> {}", path_str)).parse().unwrap();
+        exec.execute(&node, &mut env).unwrap();
+    }
+
+    let content = std::fs::read_to_string(&path_str).unwrap();
     let lines: Vec<&str> = content.lines().collect();
     assert_eq!(lines, vec!["line1", "line2"]);
-
-    std::fs::remove_file(&out).unwrap();
 }
 
 #[test]
@@ -353,4 +354,292 @@ fn test_exit_in_sequence_propagates() {
     // exit is the first command; ExitShell should bubble up
     let result = run("exit ; echo unreachable");
     assert!(matches!(result, Err(ExecError::ExitShell(_))));
+}
+
+// ── builtin: assignment (NAME=value) ───────────────────────────────────────────
+
+#[test]
+fn test_assignment_sets_local_var() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("FOO=bar").parse().unwrap();
+    let code = exec.execute(&node, &mut env).unwrap();
+    assert_eq!(code, 0);
+    assert_eq!(env.get("FOO").map(String::as_str), Some("bar"));
+}
+
+#[test]
+fn test_assignment_empty_value() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("FOO=").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("FOO").map(String::as_str), Some(""));
+}
+
+#[test]
+fn test_assignment_not_exported_to_child() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("SECRET=hidden").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert!(!env.get_exported().contains_key("SECRET"));
+    assert_eq!(env.get("SECRET").map(String::as_str), Some("hidden"));
+}
+
+#[test]
+fn test_assignment_value_expands_variable() {
+    let (exec, mut env) = executor();
+    env.set("FOO", "hello".into());
+    let node = Parser::new("BAR=$FOO").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("BAR").map(String::as_str), Some("hello"));
+}
+
+#[test]
+fn test_assignment_in_sequence_returns_last_code() {
+    assert_eq!(run("FOO=bar ; /bin/true").unwrap(), 0);
+}
+
+#[test]
+fn test_assignment_overwrite() {
+    let (exec, mut env) = executor();
+    let n1 = Parser::new("X=first").parse().unwrap();
+    let n2 = Parser::new("X=second").parse().unwrap();
+    exec.execute(&n1, &mut env).unwrap();
+    exec.execute(&n2, &mut env).unwrap();
+    assert_eq!(env.get("X").map(String::as_str), Some("second"));
+}
+
+// ── builtin: export ────────────────────────────────────────────────────────────
+
+#[test]
+fn test_export_name_value_goes_to_exported_map() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("export FOO=bar").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get_exported().get("FOO").map(String::as_str), Some("bar"));
+}
+
+#[test]
+fn test_export_promotes_local_to_exported() {
+    let (exec, mut env) = executor();
+    env.set("MYVAR", "value".into());
+    assert!(!env.get_exported().contains_key("MYVAR"));
+    let node = Parser::new("export MYVAR").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get_exported().get("MYVAR").map(String::as_str), Some("value"));
+    assert_eq!(env.get("MYVAR").map(String::as_str), Some("value"));
+}
+
+#[test]
+fn test_export_removes_from_local_map() {
+    let (exec, mut env) = executor();
+    let assign = Parser::new("MYVAR=local").parse().unwrap();
+    exec.execute(&assign, &mut env).unwrap();
+    assert!(!env.get_exported().contains_key("MYVAR"));
+    let export = Parser::new("export MYVAR").parse().unwrap();
+    exec.execute(&export, &mut env).unwrap();
+    assert!(env.get_exported().contains_key("MYVAR"));
+}
+
+#[test]
+fn test_export_invalid_name_returns_one() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("export 1INVALID=x").parse().unwrap();
+    let code = exec.execute(&node, &mut env).unwrap();
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn test_export_no_args_returns_zero() {
+    assert_eq!(run("export").unwrap(), 0);
+}
+
+#[test]
+fn test_export_multiple_vars() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("export A=1").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    let node = Parser::new("export B=2").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get_exported().get("A").map(String::as_str), Some("1"));
+    assert_eq!(env.get_exported().get("B").map(String::as_str), Some("2"));
+}
+
+// ── builtin: set ──────────────────────────────────────────────────────────────────
+
+#[test]
+fn test_set_name_value_writes_local() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("set MYVAR hello").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("MYVAR").map(String::as_str), Some("hello"));
+    assert!(!env.get_exported().contains_key("MYVAR"));
+}
+
+#[test]
+fn test_set_no_args_returns_zero() {
+    assert_eq!(run("set").unwrap(), 0);
+}
+
+#[test]
+fn test_set_wrong_arity_returns_one() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("set ONLYNAME").parse().unwrap();
+    let code = exec.execute(&node, &mut env).unwrap();
+    assert_eq!(code, 1);
+}
+
+#[test]
+fn test_set_local_shadows_exported() {
+    let (exec, mut env) = executor();
+    env.export("SHADOW", "exported".into());
+    let node = Parser::new("set SHADOW local").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("SHADOW").map(String::as_str), Some("local"));
+    assert_eq!(env.get_exported().get("SHADOW").map(String::as_str), Some("exported"));
+}
+
+// ── builtin: unset ───────────────────────────────────────────────────────────────
+
+#[test]
+fn test_unset_removes_local_var() {
+    let (exec, mut env) = executor();
+    env.set("GONE", "yes".into());
+    let node = Parser::new("unset GONE").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("GONE"), None);
+}
+
+#[test]
+fn test_unset_removes_exported_var() {
+    let (exec, mut env) = executor();
+    env.export("GONE", "yes".into());
+    let node = Parser::new("unset GONE").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("GONE"), None);
+    assert!(!env.get_exported().contains_key("GONE"));
+}
+
+#[test]
+fn test_unset_nonexistent_is_ok() {
+    assert_eq!(run("unset DOES_NOT_EXIST_XYZ").unwrap(), 0);
+}
+
+#[test]
+fn test_unset_multiple_vars() {
+    let (exec, mut env) = executor();
+    env.set("A", "1".into());
+    env.export("B", "2".into());
+    let node = Parser::new("unset A B").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("A"), None);
+    assert_eq!(env.get("B"), None);
+}
+
+#[test]
+fn test_unset_no_args_returns_one() {
+    assert_eq!(run("unset").unwrap(), 1);
+}
+
+// ── special variables ($?, $$, $0) ─────────────────────────────────────────
+
+#[test]
+fn test_dollar_question_after_success() {
+    // No LOCK: does not mutate CWD. Uses run() which handles its own lock.
+    // Set exit code to 0 manually, then capture $? into a var.
+    let (exec, mut env) = executor();
+    env.set_exit_code(0);
+    let node = Parser::new("RESULT=$?").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("RESULT").map(String::as_str), Some("0"));
+}
+
+#[test]
+fn test_dollar_question_after_failure() {
+    let (exec, mut env) = executor();
+    env.set_exit_code(1);
+    let node = Parser::new("RESULT=$?").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    let val: i32 = env.get("RESULT").unwrap().parse().unwrap();
+    assert_ne!(val, 0);
+}
+
+#[test]
+fn test_dollar_zero_expands_to_shell_name() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("NAME=$0").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    assert_eq!(env.get("NAME").map(String::as_str), Some("0-shell"));
+}
+
+#[test]
+fn test_dollar_dollar_expands_to_pid() {
+    let (exec, mut env) = executor();
+    let node = Parser::new("MYPID=$$").parse().unwrap();
+    exec.execute(&node, &mut env).unwrap();
+    let pid_str = env.get("MYPID").unwrap();
+    let pid: u32 = pid_str.parse().expect("$$ must be a number");
+    assert_eq!(pid, std::process::id());
+}
+
+#[test]
+fn test_dollar_question_in_double_quotes() {
+    // $? inside double quotes must expand — verify via exit code only.
+    let (exec, mut env) = executor();
+    env.set_exit_code(42);
+    let node = Parser::new("echo \"exit:$?\"").parse().unwrap();
+    assert_eq!(exec.execute(&node, &mut env).unwrap(), 0);
+}
+
+// ── env lifecycle integration ───────────────────────────────────────────────────
+
+#[test]
+fn test_assign_then_export_then_unset() {
+    let (exec, mut env) = executor();
+
+    let n1 = Parser::new("LIFECYCLE=value").parse().unwrap();
+    exec.execute(&n1, &mut env).unwrap();
+    assert!(!env.get_exported().contains_key("LIFECYCLE"));
+
+    let n2 = Parser::new("export LIFECYCLE").parse().unwrap();
+    exec.execute(&n2, &mut env).unwrap();
+    assert!(env.get_exported().contains_key("LIFECYCLE"));
+
+    let n3 = Parser::new("unset LIFECYCLE").parse().unwrap();
+    exec.execute(&n3, &mut env).unwrap();
+    assert_eq!(env.get("LIFECYCLE"), None);
+    assert!(!env.get_exported().contains_key("LIFECYCLE"));
+}
+
+#[test]
+fn test_local_does_not_leak_into_exported() {
+    let (exec, mut env) = executor();
+    for stmt in &["A=1", "B=2", "C=3"] {
+        let node = Parser::new(stmt).parse().unwrap();
+        exec.execute(&node, &mut env).unwrap();
+    }
+    assert!(!env.get_exported().contains_key("A"));
+    assert!(!env.get_exported().contains_key("B"));
+    assert!(!env.get_exported().contains_key("C"));
+}
+
+#[test]
+fn test_export_then_reassign_stays_exported() {
+    let (exec, mut env) = executor();
+    let n1 = Parser::new("export FOO=original").parse().unwrap();
+    exec.execute(&n1, &mut env).unwrap();
+    let n2 = Parser::new("FOO=overridden").parse().unwrap();
+    exec.execute(&n2, &mut env).unwrap();
+    assert_eq!(env.get("FOO").map(String::as_str), Some("overridden"));
+    assert_eq!(env.get_exported().get("FOO").map(String::as_str), Some("original"));
+}
+
+#[test]
+fn test_set_then_export_name_only() {
+    let (exec, mut env) = executor();
+    let n1 = Parser::new("set MYVAR hello").parse().unwrap();
+    exec.execute(&n1, &mut env).unwrap();
+    assert!(!env.get_exported().contains_key("MYVAR"));
+    let n2 = Parser::new("export MYVAR").parse().unwrap();
+    exec.execute(&n2, &mut env).unwrap();
+    assert_eq!(env.get_exported().get("MYVAR").map(String::as_str), Some("hello"));
 }

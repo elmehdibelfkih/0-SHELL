@@ -20,6 +20,14 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
                             args.push(parts);
                         }
                     }
+                    Token::Assign { .. } => {
+                        // e.g. `export FOO=bar` — treat the assign token as a plain word arg
+                        if let Token::Assign { name, value } = parser.advance() {
+                            let mut parts = vec![WordPart::Literal(format!("{}=", name))];
+                            parts.extend(value);
+                            args.push(parts);
+                        }
+                    }
                     Token::Number(n) => {
                         let n = *n;
                         parser.advance();

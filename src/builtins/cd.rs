@@ -1,32 +1,40 @@
-use std::env;
 use crate::error::ExecError;
 use crate::util::env::Env;
+use std::env;
 
-pub fn run(args: &[String], env: &mut Env) -> Result<i32, ExecError> {
-    let target = if let Some(path) = args.get(0) {
-        path.clone()
-    } else {
-        env.get("HOME").cloned().unwrap_or("/".to_string())
+pub fn run(args: &[String], shell_env: &mut Env) -> Result<i32, ExecError> {
+    let target = match args.len() {
+        0 => shell_env
+            .get("HOME")
+            .cloned()
+            .ok_or_else(|| ExecError::BadRedirection("HOME not set".to_string()))?,
+        1 => {
+            let arg = &args[0];
+            if arg == "~" {
+                shell_env
+                    .get("HOME")
+                    .cloned()
+                    .ok_or_else(|| ExecError::BadRedirection("HOME not set".to_string()))?
+            } else if let Some(rest) = arg.strip_prefix("~/") {
+                let home = shell_env
+                    .get("HOME")
+                    .cloned()
+                    .ok_or_else(|| ExecError::BadRedirection("HOME not set".to_string()))?;
+                format!("{}/{}", home, rest)
+            } else {
+                arg.clone()
+            }
+        }
+        _ => {
+            eprintln!("cd: too many arguments");
+            return Ok(1);
+        }
     };
-
-    let new_dir = if target == "-" {
-        env.get("OLDPWD").cloned().unwrap_or(".".to_string())
-    } else {
-        target
-    };
-
-    let root = std::path::Path::new(&new_dir);
-    if let Err(e) = env::set_current_dir(&root) {
-        return Err(ExecError::BadRedirection(format!(
-            "cd: {}: {}",
-            new_dir, e
-        )));
-    }
-
-    let old_pwd = env.get("PWD").cloned().unwrap_or_default();
-    env.export("OLDPWD", old_pwd);
-    let new_pwd = env::current_dir().unwrap().to_string_lossy().to_string();
-    env.export("PWD", new_pwd);
-
+    env::set_current_dir(&target).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => ExecError::BadRedirection(format!("{}: No such file or directory", target)),
+        std::io::ErrorKind::PermissionDenied => ExecError::PermissionDenied(target),
+        _ => ExecError::Io(e),
+    })?;
+    shell_env.export("PWD", std::env::current_dir().unwrap().display().to_string());
     Ok(0)
 }
