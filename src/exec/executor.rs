@@ -1,4 +1,4 @@
-use crate::builtins::{cat, cd, cp, echo, exit, ls, mkdir, mv, pwd, rm};
+use crate::builtins::{cat, cd, clear, cp, echo, exit, ls, mkdir, mv, pwd, rm};
 use crate::error::ShellError;
 
 type BuiltinFn = fn(Vec<String>) -> Result<(), ShellError>;
@@ -10,6 +10,7 @@ fn get_builtin_fn(cmd: &str) -> Option<BuiltinFn> {
         "ls" => Some(ls::run),
         "pwd" => Some(pwd::run),
         "cat" => Some(cat::run),
+        "clear" => Some(clear::run),
         "cp" => Some(cp::run),
         "rm" => Some(rm::run),
         "mv" => Some(mv::run),
@@ -19,9 +20,9 @@ fn get_builtin_fn(cmd: &str) -> Option<BuiltinFn> {
     }
 }
 
-fn execute(cmd: &str, flags: Vec<String>) -> Result<(), ShellError> {
-    if let Some(builtin_fn) = get_builtin_fn(cmd) {
-        builtin_fn(flags)?;
-    }   
-    Err(ShellError::Syntaxerror)
+pub fn execute(cmd: &str, flags: Vec<String>) -> Result<(), ShellError> {
+    match get_builtin_fn(cmd) {
+        Some(builtin_fn) => builtin_fn(flags),
+        None => Err(ShellError::CommandNotFound(cmd.to_string())),
+    }
 }
