@@ -357,18 +357,14 @@ fn test_error_empty_input() {
 
 #[test]
 fn test_background_binds_tighter_than_sequence() {
-    // a ; b & c  must parse as  a ; (b &) ; c  — NOT  (a ; b) & c
+    // a ; b & c  must parse as a flat Sequence[a, b&, c]
     assert_eq!(
         parse("a ; b & c"),
         Node::Sequence(Sequence {
             commands: vec![
                 cmd("a", &[]),
-                Node::Sequence(Sequence {
-                    commands: vec![
-                        Node::Pipeline(Pipeline { commands: vec![cmd("b", &[])], background: true }),
-                        cmd("c", &[]),
-                    ],
-                }),
+                Node::Pipeline(Pipeline { commands: vec![cmd("b", &[])], background: true }),
+                cmd("c", &[]),
             ],
         })
     );
@@ -377,14 +373,11 @@ fn test_background_binds_tighter_than_sequence() {
 #[test]
 fn test_background_only_grabs_preceding_andor() {
     // ls | error | cat > mehdi ; fes && howa & l3id
-    // must parse as:
-    //   Sequence[
-    //     Pipeline[ls, error, cat > mehdi],
-    //     Sequence[
-    //       Pipeline[background: Logical[fes && howa]],
-    //       l3id
-    //     ]
-    //   ]
+    // must parse as a flat Sequence[
+    //   Pipeline[ls, error, cat > mehdi],
+    //   Pipeline[background: Logical[fes && howa]],
+    //   l3id
+    // ]
     assert_eq!(
         parse("ls | error | cat > mehdi ; fes && howa & l3id"),
         Node::Sequence(Sequence {
@@ -405,21 +398,17 @@ fn test_background_only_grabs_preceding_andor() {
                     ],
                     background: false,
                 }),
-                Node::Sequence(Sequence {
+                Node::Pipeline(Pipeline {
                     commands: vec![
-                        Node::Pipeline(Pipeline {
-                            commands: vec![
-                                Node::Logical(Logical {
-                                    left: Box::new(cmd("fes", &[])),
-                                    op: LogicalOp::And,
-                                    right: Box::new(cmd("howa", &[])),
-                                }),
-                            ],
-                            background: true,
+                        Node::Logical(Logical {
+                            left: Box::new(cmd("fes", &[])),
+                            op: LogicalOp::And,
+                            right: Box::new(cmd("howa", &[])),
                         }),
-                        cmd("l3id", &[]),
                     ],
+                    background: true,
                 }),
+                cmd("l3id", &[]),
             ],
         })
     );

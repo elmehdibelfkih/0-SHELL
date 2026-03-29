@@ -113,35 +113,39 @@ pub fn led(
             }))
         }
 
-        Token::Sequence => {
-            let right = parser.parse_expression(right_bp)?;
+        Token::Sequence | Token::Background => {
+            let is_bg = token == Token::Background;
             let mut commands = match left {
                 Node::Sequence(s) => s.commands,
                 other => vec![other],
             };
-            commands.push(right);
-            Ok(Node::Sequence(Sequence { commands }))
-        }
-
-        // Background → wrap left as a background Pipeline.
-        // & binds tighter than ; so left is always a Command, Pipeline, or Logical — never a Sequence.
-        // After backgrounding, if more tokens follow, parse them at Sequence level (bp=10)
-        // and wrap everything in a Sequence — matching POSIX: "a & b" means "(a &) then b".
-        Token::Background => {
-            let bg_node = Node::Pipeline(Pipeline {
-                commands: match left {
-                    Node::Pipeline(p) => p.commands,
-                    other => vec![other],
-                },
-                background: true,
-            });
+            if is_bg {
+                if let Some(last) = commands.last_mut() {
+                    let node = std::mem::replace(last, Node::Command(Command { name: vec![], args: vec![], redirects: vec![] }));
+                    *last = Node::Pipeline(Pipeline {
+                        commands: match node {
+                            Node::Pipeline(p) => p.commands,
+                            other => vec![other],
+                        },
+                        background: true,
+                    });
+                }
+            }
             match parser.peek() {
-                Token::Eof | Token::RParen | Token::Newline => Ok(bg_node),
+                Token::Eof | Token::RParen | Token::Newline => {
+                    if commands.len() == 1 {
+                        Ok(commands.remove(0))
+                    } else {
+                        Ok(Node::Sequence(Sequence { commands }))
+                    }
+                }
                 _ => {
-                    let right = parser.parse_expression(10)?;
-                    Ok(Node::Sequence(Sequence {
-                        commands: vec![bg_node, right],
-                    }))
+                    let right = parser.parse_expression(right_bp)?;
+                    match right {
+                        Node::Sequence(s) => commands.extend(s.commands),
+                        other => commands.push(other),
+                    }
+                    Ok(Node::Sequence(Sequence { commands }))
                 }
             }
         }
