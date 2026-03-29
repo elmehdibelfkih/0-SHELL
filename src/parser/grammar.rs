@@ -21,7 +21,6 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
                         }
                     }
                     Token::Assign { .. } => {
-                        // e.g. `export FOO=bar` — treat the assign token as a plain word arg
                         if let Token::Assign { name, value } = parser.advance() {
                             let mut parts = vec![WordPart::Literal(format!("{}=", name))];
                             parts.extend(value);
@@ -114,8 +113,8 @@ pub fn led(
         }
 
         Token::Sequence | Token::Background => {
-            let is_bg = token == Token::Background;
-            let mut commands = match left {
+            let is_bg: bool = token == Token::Background;
+            let mut commands: Vec<Node> = match left {
                 Node::Sequence(s) => s.commands,
                 other => vec![other],
             };
@@ -149,7 +148,6 @@ pub fn led(
                 }
             }
         }
-
         other => Err(ParseError::UnexpectedToken(format!("{:?}", other))),
     }
 }

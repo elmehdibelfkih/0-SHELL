@@ -81,7 +81,6 @@ impl Shell {
 
                 match Parser::new(&line).parse() {
                         Ok(node) => {
-                            println!("{}", node);
                             match self.executor.execute(&node, &mut self.env) {
                                 Ok(code) => self.env.set_exit_code(code),
                                 Err(ExecError::ExitShell(code)) => {
