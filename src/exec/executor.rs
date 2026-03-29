@@ -100,7 +100,6 @@ impl Executor {
     fn execute_subshell(&self, node: &Subshell, env: &mut Env) -> Result<i32, ExecError> {
         match fork().map_err(ExecError::Io)? {
             0 => {
-                // Child: apply redirections then execute in isolated env
                 if let Err(e) = apply_redirections(&node.redirects, env) {
                     eprintln!("{}", e);
                     std::process::exit(1);
