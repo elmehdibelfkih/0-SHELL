@@ -46,8 +46,6 @@ pub fn apply_redirections(
         }
         .into_raw_fd();
 
-        // Only save the original fd once per fd number — subsequent redirects
-        // on the same fd must not overwrite the saved original.
         if !saved.iter().any(|&(_, orig)| orig == fd) {
             let saved_fd = dup(fd).map_err(|e| {
                 restore_redirections(std::mem::take(&mut saved));

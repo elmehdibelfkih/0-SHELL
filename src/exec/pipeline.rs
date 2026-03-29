@@ -69,9 +69,7 @@ fn run_pipeline_cmd(exec: &Executor, node: &Node, env: &mut Env) -> i32 {
             return run_builtin(&name, &args, env).unwrap_or(1);
         }
 
-        // Replaces this child process — no double-fork, no inherited pipe FDs
         Executor::exec_in_child(&name, &args, env);
     }
-    // Fallback for nested pipelines, subshells, etc.
     exec.execute(node, env).unwrap_or(1)
 }
