@@ -169,6 +169,16 @@ impl<'a> Lexer<'a> {
                         parts.push(WordPart::Variable(var_name));
                     }
                 }
+                b'\\' => {
+                    self.read_char();
+                    if self.ch == b'\n' {
+                        self.read_char();
+                    } else if self.ch != 0 {
+                        let escaped = (self.ch as char).to_string();
+                        self.read_char();
+                        parts.push(WordPart::Literal(escaped));
+                    }
+                }
                 _ => {
                     let start = self.position;
                     while self.is_literal_char(self.ch) {
@@ -230,7 +240,7 @@ impl<'a> Lexer<'a> {
     }
 
     fn is_literal_char(&self, ch: u8) -> bool {
-        self.is_word_char(ch) && ch != b'\'' && ch != b'"' && ch != b'$'
+        self.is_word_char(ch) && ch != b'\'' && ch != b'"' && ch != b'$' && ch != b'\\'
     }
 
     fn skip_whitespace(&mut self) {
