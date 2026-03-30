@@ -1,10 +1,11 @@
 use crate::error::ExecError;
 use crate::util::env::Env;
 use std::fs;
-use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 
 const BLUE:  &str = "\x1b[1;34m";
+const CYAN:  &str = "\x1b[1;36m";
 const RESET: &str = "\x1b[0m";
 
 pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
@@ -40,18 +41,17 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
     Ok(0)
 }
 
-fn colorize(name: &str, meta: &fs::Metadata) -> String {
-    if meta.is_dir() { format!("{}{}{}", BLUE, name, RESET) } else { name.to_string() }
+struct Entry {
+    name: String,
+    /// lstat metadata (for the symlink itself)
+    meta: fs::Metadata,
+    /// symlink target string, if any
+    link_target: Option<String>,
+    /// parent directory path (for resolving relative symlink targets)
+    dir: std::path::PathBuf,
 }
 
-fn get_indicator(meta: &fs::Metadata, flag_f: bool) -> &'static str {
-    if !flag_f { return ""; }
-    if meta.is_dir() { "/" }
-    else if meta.permissions().mode() & 0o111 != 0 { "*" }
-    else { "" }
-}
-
-fn list(path: &str, flag_l: bool, flag_a: bool, flag_f: bool) -> Result<(), ExecError> {
+fn read_entries(path: &str, flag_a: bool) -> Result<Vec<Entry>, ExecError> {
     let raw = fs::read_dir(path).map_err(|e| {
         eprintln!("ls: cannot open directory '{}': {}", path, e);
         match e.kind() {
@@ -60,41 +60,122 @@ fn list(path: &str, flag_l: bool, flag_a: bool, flag_f: bool) -> Result<(), Exec
         }
     })?;
 
-    let mut entries: Vec<(String, fs::Metadata)> = raw
+    let mut entries: Vec<Entry> = raw
         .filter_map(|e| e.ok())
         .filter(|e| flag_a || !e.file_name().to_string_lossy().starts_with('.'))
-        .filter_map(|e| e.metadata().ok().map(|m| (e.file_name().to_string_lossy().to_string(), m)))
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let full = Path::new(path).join(&name);
+            // lstat so we see the symlink itself
+            let meta = fs::symlink_metadata(&full).ok()?;
+            let link_target = if meta.file_type().is_symlink() {
+                fs::read_link(&full).ok().map(|t| t.to_string_lossy().to_string())
+            } else {
+                None
+            };
+            Some(Entry { name, meta, link_target, dir: Path::new(path).to_path_buf() })
+        })
         .collect();
 
-    entries.sort_by(|(a, _), (b, _)| {
-        a.to_lowercase().trim_start_matches('.').cmp(b.to_lowercase().trim_start_matches('.'))
+    entries.sort_by(|a, b| {
+        a.name.to_lowercase().trim_start_matches('.').cmp(b.name.to_lowercase().trim_start_matches('.'))
     });
 
-    let mut all: Vec<(String, fs::Metadata)> = Vec::new();
+    let mut all: Vec<Entry> = Vec::new();
     if flag_a {
         for dot in &[".", ".."] {
-            if let Ok(m) = fs::metadata(Path::new(path).join(dot)) {
-                all.push((dot.to_string(), m));
+            if let Ok(m) = fs::symlink_metadata(Path::new(path).join(dot)) {
+                all.push(Entry { name: dot.to_string(), meta: m, link_target: None, dir: Path::new(path).to_path_buf() });
             }
         }
     }
     all.extend(entries);
+    Ok(all)
+}
+
+fn colorize(entry: &Entry) -> String {
+    let ft = entry.meta.file_type();
+    if ft.is_dir() {
+        format!("{}{}{}", BLUE, entry.name, RESET)
+    } else if ft.is_symlink() {
+        format!("{}{}{}", CYAN, entry.name, RESET)
+    } else {
+        entry.name.clone()
+    }
+}
+
+fn get_indicator(entry: &Entry, flag_f: bool, long: bool) -> &'static str {
+    if !flag_f { return ""; }
+    let ft = entry.meta.file_type();
+    if ft.is_symlink() {
+        if long { "" } else { "@" }
+    } else if ft.is_dir() { "/" }
+    else if entry.meta.permissions().mode() & 0o111 != 0 { "*" }
+    else { "" }
+}
+
+fn get_target_indicator(entry: &Entry, flag_f: bool) -> &'static str {
+    if !flag_f || entry.link_target.is_none() { return ""; }
+    if let Some(ref target) = entry.link_target {
+        let resolved = if Path::new(target).is_absolute() {
+            Path::new(target).to_path_buf()
+        } else {
+            entry.dir.join(target)
+        };
+        if let Ok(meta) = fs::metadata(&resolved) {
+            if meta.is_dir() { return "/"; }
+            if meta.permissions().mode() & 0o111 != 0 { return "*"; }
+        }
+    }
+    ""
+}
+
+fn list(path: &str, flag_l: bool, flag_a: bool, flag_f: bool) -> Result<(), ExecError> {
+    let all = read_entries(path, flag_a)?;
 
     if flag_l {
-        let total: u64 = all.iter().map(|(_, m)| m.blocks()).sum::<u64>() / 2;
-        if total != 0 {println!("total {}", total);}
-        for (name, meta) in &all {
-            let mode  = meta.permissions().mode();
-            let date  = format_time(meta.modified().map_err(ExecError::Io)?);
-            println!("{} {:>2} {} {} {:>5} {} {}{}",
-                format_perms(mode), meta.nlink(),
-                get_username(meta.uid()), get_groupname(meta.gid()),
-                meta.len(), date,
-                colorize(name, meta), get_indicator(meta, flag_f));
+        let total: u64 = all.iter().map(|e| e.meta.blocks()).sum::<u64>() / 2;
+        if total != 0 { println!("total {}", total); }
+
+        // compute max size width for alignment
+        let max_size = all.iter().map(|e| e.meta.len()).max().unwrap_or(0);
+        let size_width = max_size.to_string().len().max(1);
+
+        for entry in &all {
+            let mode  = entry.meta.permissions().mode();
+            let ft    = entry.meta.file_type();
+            let date  = format_time(entry.meta.modified().map_err(ExecError::Io)?);
+            let type_char = if ft.is_dir() { 'd' }
+                else if ft.is_symlink() { 'l' }
+                else if ft.is_block_device() { 'b' }
+                else if ft.is_char_device() { 'c' }
+                else if ft.is_fifo() { 'p' }
+                else if ft.is_socket() { 's' }
+                else { '-' };
+
+            let link_part = if let Some(ref target) = entry.link_target {
+                format!(" -> {}{}", target, get_target_indicator(entry, flag_f))
+            } else {
+                String::new()
+            };
+
+            println!("{}{} {:>2} {} {} {:>width$} {} {}{}{}",
+                type_char,
+                format_perms(mode, ft.is_symlink()),
+                entry.meta.nlink(),
+                get_username(entry.meta.uid()),
+                get_groupname(entry.meta.gid()),
+                entry.meta.len(),
+                date,
+                colorize(entry),
+                get_indicator(entry, flag_f, true),
+                link_part,
+                width = size_width,
+            );
         }
     } else {
         let display: Vec<String> = all.iter()
-            .map(|(name, meta)| format!("{}{}", colorize(name, meta), get_indicator(meta, flag_f)))
+            .map(|e| format!("{}{}", colorize(e), get_indicator(e, flag_f, false)))
             .collect();
         print_columns(&display);
     }
@@ -141,18 +222,48 @@ fn get_term_width() -> usize {
     80
 }
 
-fn format_perms(mode: u32) -> String {
-    let ft = if mode & 0o40000 != 0 { 'd' } else { '-' };
-    let bits = [(0o400,'r'),(0o200,'w'),(0o100,'x'),(0o040,'r'),(0o020,'w'),(0o010,'x'),(0o004,'r'),(0o002,'w'),(0o001,'x')];
-    let s: String = bits.iter().map(|(b,c)| if mode & b != 0 { *c } else { '-' }).collect();
-    format!("{}{}", ft, s)
+fn format_perms(mode: u32, is_link: bool) -> String {
+    if is_link {
+        return "rwxrwxrwx".to_string();
+    }
+    let mut bits = Vec::with_capacity(9);
+    // owner
+    bits.push(if mode & 0o400 != 0 { 'r' } else { '-' });
+    bits.push(if mode & 0o200 != 0 { 'w' } else { '-' });
+    bits.push(if mode & 0o4000 != 0 {
+        if mode & 0o100 != 0 { 's' } else { 'S' }
+    } else if mode & 0o100 != 0 { 'x' } else { '-' });
+    // group
+    bits.push(if mode & 0o040 != 0 { 'r' } else { '-' });
+    bits.push(if mode & 0o020 != 0 { 'w' } else { '-' });
+    bits.push(if mode & 0o2000 != 0 {
+        if mode & 0o010 != 0 { 's' } else { 'S' }
+    } else if mode & 0o010 != 0 { 'x' } else { '-' });
+    // other
+    bits.push(if mode & 0o004 != 0 { 'r' } else { '-' });
+    bits.push(if mode & 0o002 != 0 { 'w' } else { '-' });
+    bits.push(if mode & 0o1000 != 0 {
+        if mode & 0o001 != 0 { 't' } else { 'T' }
+    } else if mode & 0o001 != 0 { 'x' } else { '-' });
+    bits.into_iter().collect()
 }
 
 fn format_time(mtime: std::time::SystemTime) -> String {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
     let secs = mtime.duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
-    let (_, mo, d, h, mi) = epoch_to_datetime(secs);
+    let (year, mo, d, h, mi) = epoch_to_datetime(secs);
+    let (cur_year, _, _, _, _) = epoch_to_datetime(now);
     let months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-    format!("{} {:>2} {:02}:{:02}", months[mo as usize - 1], d, h, mi)
+    let month_str = months[mo as usize - 1];
+    // if older than ~6 months (different year), show year instead of time
+    if year != cur_year {
+        format!("{} {:>2}  {}", month_str, d, year)
+    } else {
+        format!("{} {:>2} {:02}:{:02}", month_str, d, h, mi)
+    }
 }
 
 fn epoch_to_datetime(secs: u64) -> (u64, u64, u64, u64, u64) {
