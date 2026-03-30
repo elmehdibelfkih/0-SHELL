@@ -49,7 +49,10 @@ impl Prompt {
             .get("PWD")
             .map(Path::new)
             .unwrap_or_else(|| Path::new("?"));
-        let current_dir = cwd_path.file_name().and_then(|n| n.to_str()).unwrap_or("?");
+        let current_dir = cwd_path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_else(|| cwd_path.to_str().unwrap_or("?"));
 
         let git_info: Option<(String, bool)> = self.get_git_info(env);
 
