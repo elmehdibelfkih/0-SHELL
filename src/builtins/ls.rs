@@ -4,9 +4,12 @@ use std::fs;
 use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
 use std::path::Path;
 
-const BLUE:  &str = "\x1b[1;34m";
-const CYAN:  &str = "\x1b[1;36m";
-const RESET: &str = "\x1b[0m";
+const BLUE:    &str = "\x1b[1;34m";  // directory
+const CYAN:    &str = "\x1b[1;36m";  // symlink
+const GREEN:   &str = "\x1b[1;32m";  // executable
+const MAGENTA: &str = "\x1b[1;35m";  // socket
+const YELLOW:  &str = "\x1b[33;40m"; // pipe/fifo
+const RESET:   &str = "\x1b[0m";
 
 pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
     let mut flag_l = false;
@@ -43,11 +46,8 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
 
 struct Entry {
     name: String,
-    /// lstat metadata (for the symlink itself)
     meta: fs::Metadata,
-    /// symlink target string, if any
     link_target: Option<String>,
-    /// parent directory path (for resolving relative symlink targets)
     dir: std::path::PathBuf,
 }
 
@@ -66,7 +66,6 @@ fn read_entries(path: &str, flag_a: bool) -> Result<Vec<Entry>, ExecError> {
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().to_string();
             let full = Path::new(path).join(&name);
-            // lstat so we see the symlink itself
             let meta = fs::symlink_metadata(&full).ok()?;
             let link_target = if meta.file_type().is_symlink() {
                 fs::read_link(&full).ok().map(|t| t.to_string_lossy().to_string())
@@ -99,6 +98,12 @@ fn colorize(entry: &Entry) -> String {
         format!("{}{}{}", BLUE, entry.name, RESET)
     } else if ft.is_symlink() {
         format!("{}{}{}", CYAN, entry.name, RESET)
+    } else if ft.is_socket() {
+        format!("{}{}{}", MAGENTA, entry.name, RESET)
+    } else if ft.is_fifo() {
+        format!("{}{}{}", YELLOW, entry.name, RESET)
+    } else if entry.meta.permissions().mode() & 0o111 != 0 {
+        format!("{}{}{}", GREEN, entry.name, RESET)
     } else {
         entry.name.clone()
     }
@@ -125,8 +130,18 @@ fn get_target_indicator(entry: &Entry, flag_f: bool) -> &'static str {
             entry.dir.join(target)
         };
         if let Ok(meta) = fs::metadata(&resolved) {
-            if meta.is_dir() { return "/"; }
+            let ft = meta.file_type();
+            if ft.is_dir() { return "/"; }
+            if ft.is_fifo() { return "|"; }
+            if ft.is_socket() { return "="; }
             if meta.permissions().mode() & 0o111 != 0 { return "*"; }
+        } else {
+            // fs::metadata follows symlinks but sockets/pipes may fail — try symlink_metadata
+            if let Ok(meta) = fs::symlink_metadata(&resolved) {
+                let ft = meta.file_type();
+                if ft.is_fifo() { return "|"; }
+                if ft.is_socket() { return "="; }
+            }
         }
     }
     ""
