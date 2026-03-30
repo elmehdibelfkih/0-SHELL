@@ -57,7 +57,7 @@ impl Executor {
         let resolved = match resolve_command(name, env) {
             Some(p) => p,
             None => {
-                eprintln!("{}: command not found", name);
+                eprintln!("command {} not found", name);
                 std::process::exit(127);
             }
         };
