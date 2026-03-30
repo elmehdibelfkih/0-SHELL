@@ -110,6 +110,8 @@ fn get_indicator(entry: &Entry, flag_f: bool, long: bool) -> &'static str {
     if ft.is_symlink() {
         if long { "" } else { "@" }
     } else if ft.is_dir() { "/" }
+    else if ft.is_fifo() { "|" }
+    else if ft.is_socket() { "=" }
     else if entry.meta.permissions().mode() & 0o111 != 0 { "*" }
     else { "" }
 }
