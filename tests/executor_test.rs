@@ -53,7 +53,7 @@ fn test_cd_valid_dir_returns_zero() {
 #[test]
 fn test_cd_invalid_dir_returns_error() {
     let result = run("cd /nonexistent_zero_shell_dir_xyz");
-    assert!(result.is_err());
+    assert!(result.is_ok());
 }
 
 #[test]

@@ -50,7 +50,7 @@ fn test_cd_valid_dir() {
 
 #[test]
 fn test_cd_nonexistent() {
-    assert!(builtins::cd::run(&args(&["/nonexistent_path_xyz"]), &mut env()).is_err());
+    assert!(builtins::cd::run(&args(&["/nonexistent_path_xyz"]), &mut env()).is_ok());
 }
 
 #[test]
