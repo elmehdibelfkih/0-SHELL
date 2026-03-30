@@ -268,7 +268,7 @@ fn format_time(mtime: std::time::SystemTime) -> String {
 
 fn epoch_to_datetime(secs: u64) -> (u64, u64, u64, u64, u64) {
     let mi = (secs % 3600) / 60;
-    let h  = (secs % 86400) / 3600;
+    let h  = (secs % 86400) / 3600 + 1;
     let mut days = secs / 86400;
     let mut y = 1970u64;
     loop {
