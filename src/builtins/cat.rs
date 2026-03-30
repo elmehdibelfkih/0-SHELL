@@ -1,13 +1,21 @@
 use crate::error::ExecError;
 use crate::util::env::Env;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, Write};
 
 pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
     if args.is_empty() {
-        let mut buf = String::new();
-        io::stdin().read_to_string(&mut buf).map_err(ExecError::Io)?;
-        io::stdout().write_all(buf.as_bytes()).map_err(ExecError::Io)?;
+        let stdin = io::stdin();
+        let mut stdin = stdin.lock();
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match stdin.read_line(&mut line) {
+                Ok(0) => break,
+                Ok(_) => io::stdout().write_all(line.as_bytes()).map_err(ExecError::Io)?,
+                Err(e) => return Err(ExecError::Io(e)),
+            }
+        }
         return Ok(0);
     }
     for path in args {

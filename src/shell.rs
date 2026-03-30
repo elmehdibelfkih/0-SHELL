@@ -80,17 +80,22 @@ impl Shell {
                 }
 
                 match Parser::new(&line).parse() {
-                    Ok(node) => match self.executor.execute(&node, &mut self.env) {
-                        Ok(code) => self.env.set_exit_code(code),
-                        Err(ExecError::ExitShell(code)) => {
-                            self.env.set_exit_code(code);
-                            break;
+                    Ok(node) => {
+                        terminal.restore().ok();
+                        let result = self.executor.execute(&node, &mut self.env);
+                        terminal.enable_raw_mode().ok();
+                        match result {
+                            Ok(code) => self.env.set_exit_code(code),
+                            Err(ExecError::ExitShell(code)) => {
+                                self.env.set_exit_code(code);
+                                break;
+                            }
+                            Err(e) => {
+                                eprint!("\r{}", e);
+                                self.env.set_exit_code(1);
+                            }
                         }
-                        Err(e) => {
-                            eprint!("\r{}", e);
-                            self.env.set_exit_code(1);
-                        }
-                    },
+                    }
                     Err(e) => {
                         eprint!("\rparse error: {}\r\n", e);
                         self.env.set_exit_code(1);
