@@ -111,14 +111,13 @@ impl<'a> Lexer<'a> {
         token
     }
 
-
     fn read_word(&mut self) -> Token {
         let mut parts = Vec::new();
 
         while self.is_word_char(self.ch) {
             match self.ch {
                 b'\'' => {
-                    self.read_char(); 
+                    self.read_char();
                     let start = self.position;
                     while self.ch != b'\'' && self.ch != 0 {
                         self.read_char();
@@ -132,7 +131,7 @@ impl<'a> Lexer<'a> {
                     }
                 }
                 b'"' => {
-                    self.read_char(); 
+                    self.read_char();
                     let start = self.position;
                     while self.ch != b'"' && self.ch != 0 {
                         self.read_char();
@@ -150,8 +149,12 @@ impl<'a> Lexer<'a> {
                     // Special single-char variables: $? $$ $0
                     if matches!(self.ch, b'?' | b'$' | b'0') && {
                         let next = self.peek_char();
-                        next == 0 || next.is_ascii_whitespace() || self.is_operator_char(next)
-                            || next == b'"' || next == b'\'' || next == b'\n'
+                        next == 0
+                            || next.is_ascii_whitespace()
+                            || self.is_operator_char(next)
+                            || next == b'"'
+                            || next == b'\''
+                            || next == b'\n'
                     } {
                         let name = (self.ch as char).to_string();
                         self.read_char();

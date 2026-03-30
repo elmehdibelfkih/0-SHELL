@@ -1,8 +1,8 @@
+use std::sync::Mutex;
+use zero_shell::error::ExecError;
 use zero_shell::exec::executor::Executor;
 use zero_shell::parser::parser::Parser;
-use zero_shell::error::ExecError;
 use zero_shell::util::env::Env;
-use std::sync::Mutex;
 
 // Serialize all tests: cd() mutates the process-wide CWD.
 static LOCK: Mutex<()> = Mutex::new(());
@@ -265,7 +265,9 @@ fn test_redirect_append_content() {
     {
         let _g = LOCK.lock().unwrap();
         let (exec, mut env) = executor();
-        let node = Parser::new(&format!("/bin/echo line2 >> {}", path_str)).parse().unwrap();
+        let node = Parser::new(&format!("/bin/echo line2 >> {}", path_str))
+            .parse()
+            .unwrap();
         exec.execute(&node, &mut env).unwrap();
     }
 
@@ -309,7 +311,10 @@ fn test_subshell_cd_does_not_affect_parent() {
     let node = Parser::new("(cd /tmp)").parse().unwrap();
     exec.execute(&node, &mut env).unwrap();
 
-    assert_eq!(env.get("PWD").map(String::as_str), Some(original_pwd.as_str()));
+    assert_eq!(
+        env.get("PWD").map(String::as_str),
+        Some(original_pwd.as_str())
+    );
 }
 
 #[test]
@@ -415,7 +420,10 @@ fn test_export_name_value_goes_to_exported_map() {
     let (exec, mut env) = executor();
     let node = Parser::new("export FOO=bar").parse().unwrap();
     exec.execute(&node, &mut env).unwrap();
-    assert_eq!(env.get_exported().get("FOO").map(String::as_str), Some("bar"));
+    assert_eq!(
+        env.get_exported().get("FOO").map(String::as_str),
+        Some("bar")
+    );
 }
 
 #[test]
@@ -425,7 +433,10 @@ fn test_export_promotes_local_to_exported() {
     assert!(!env.get_exported().contains_key("MYVAR"));
     let node = Parser::new("export MYVAR").parse().unwrap();
     exec.execute(&node, &mut env).unwrap();
-    assert_eq!(env.get_exported().get("MYVAR").map(String::as_str), Some("value"));
+    assert_eq!(
+        env.get_exported().get("MYVAR").map(String::as_str),
+        Some("value")
+    );
     assert_eq!(env.get("MYVAR").map(String::as_str), Some("value"));
 }
 
@@ -495,7 +506,10 @@ fn test_set_local_shadows_exported() {
     let node = Parser::new("set SHADOW local").parse().unwrap();
     exec.execute(&node, &mut env).unwrap();
     assert_eq!(env.get("SHADOW").map(String::as_str), Some("local"));
-    assert_eq!(env.get_exported().get("SHADOW").map(String::as_str), Some("exported"));
+    assert_eq!(
+        env.get_exported().get("SHADOW").map(String::as_str),
+        Some("exported")
+    );
 }
 
 // ── builtin: unset ───────────────────────────────────────────────────────────────
@@ -630,7 +644,10 @@ fn test_export_then_reassign_stays_exported() {
     let n2 = Parser::new("FOO=overridden").parse().unwrap();
     exec.execute(&n2, &mut env).unwrap();
     assert_eq!(env.get("FOO").map(String::as_str), Some("overridden"));
-    assert_eq!(env.get_exported().get("FOO").map(String::as_str), Some("original"));
+    assert_eq!(
+        env.get_exported().get("FOO").map(String::as_str),
+        Some("original")
+    );
 }
 
 #[test]
@@ -641,5 +658,8 @@ fn test_set_then_export_name_only() {
     assert!(!env.get_exported().contains_key("MYVAR"));
     let n2 = Parser::new("export MYVAR").parse().unwrap();
     exec.execute(&n2, &mut env).unwrap();
-    assert_eq!(env.get_exported().get("MYVAR").map(String::as_str), Some("hello"));
+    assert_eq!(
+        env.get_exported().get("MYVAR").map(String::as_str),
+        Some("hello")
+    );
 }

@@ -51,12 +51,7 @@ impl LineReader {
             write!(stdout, "\x1b[{}A", self.last_rendered_lines - 1)?;
         }
         write!(stdout, "\r\x1b[J")?;
-        write!(
-            stdout,
-            "{}{}",
-            prompt_text,
-            self.buffer
-        )?;
+        write!(stdout, "{}{}", prompt_text, self.buffer)?;
 
         self.last_rendered_lines = self.buffer.lines().count().max(1);
 

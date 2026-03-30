@@ -16,36 +16,47 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
         return Ok(1);
     }
 
+    if !dest.exists() && sources.len() > 1 {
+        eprintln!("mv: target '{}': No such file or directory", dest.display());
+        return Ok(1);
+    }
+
     for src in sources {
+        if !Path::new(src).exists() {
+            eprintln!("mv: cannot stat '{}': No such file or directory", src);
+            return Ok(1);
+        }
         let src_path = Path::new(src);
         let target = if dest.is_dir() {
-            let filename = src_path
-                .file_name()
+            let filename = src_path.file_name()
                 .ok_or_else(|| ExecError::BadRedirection(src.clone()))?;
             dest.join(filename)
         } else {
             dest.to_path_buf()
         };
 
-        match fs::rename(src, &target) {
-            Ok(_) => {}
-            Err(e) => {
-                if let Some(18) = e.raw_os_error() {
-                    fs::copy(src, &target).map_err(|e| match e.kind() {
-                        std::io::ErrorKind::PermissionDenied => ExecError::PermissionDenied(src.clone()),
-                        _ => ExecError::Io(e),
-                    })?;
-                    if src_path.is_dir() {
-                        fs::remove_dir_all(src).map_err(ExecError::Io)?;
-                    } else {
-                        fs::remove_file(src).map_err(ExecError::Io)?;
+        if let Err(e) = fs::rename(src, &target) {
+            // EXDEV: cross-device move, fallback to copy+delete
+            if e.raw_os_error() == Some(18) {
+                if let Err(e) = fs::copy(src, &target) {
+                    match e.kind() {
+                        std::io::ErrorKind::PermissionDenied => eprintln!("mv: cannot create '{}': Permission denied", target.display()),
+                        _                                    => eprintln!("mv: {}: {}", src, e),
                     }
-                } else {
-                    return Err(match e.kind() {
-                        std::io::ErrorKind::PermissionDenied => ExecError::PermissionDenied(src.clone()),
-                        _ => ExecError::Io(e),
-                    });
+                    return Ok(1);
                 }
+                let remove = if src_path.is_dir() { fs::remove_dir_all(src) } else { fs::remove_file(src) };
+                if let Err(e) = remove {
+                    eprintln!("mv: cannot remove '{}': {}", src, e);
+                    return Ok(1);
+                }
+            } else {
+                match e.kind() {
+                    std::io::ErrorKind::PermissionDenied => eprintln!("mv: cannot move '{}': Permission denied", src),
+                    std::io::ErrorKind::NotFound         => eprintln!("mv: cannot stat '{}': No such file or directory", src),
+                    _                                    => eprintln!("mv: {}: {}", src, e),
+                }
+                return Ok(1);
             }
         }
     }

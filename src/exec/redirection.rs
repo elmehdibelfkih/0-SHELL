@@ -1,11 +1,11 @@
 use std::fs::OpenOptions;
 use std::os::unix::io::IntoRawFd;
 
-use crate::ast::node::{Redirection, RedirType};
+use crate::ast::node::{RedirType, Redirection};
 use crate::error::ExecError;
-use crate::util::expand_word;
 use crate::sys::{close, dup, dup2};
 use crate::util::env::Env;
+use crate::util::expand_word;
 
 pub fn apply_redirections(
     redirects: &[Redirection],

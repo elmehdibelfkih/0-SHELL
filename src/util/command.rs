@@ -18,10 +18,17 @@ pub fn resolve_command(name: &str, env: &Env) -> Option<String> {
 
     if name.contains('/') {
         let p = Path::new(name);
-        return if is_executable(p) { Some(name.to_string()) } else { None };
+        return if is_executable(p) {
+            Some(name.to_string())
+        } else {
+            None
+        };
     }
 
-    let path_var = env.get("PATH").map(String::as_str).unwrap_or("/usr/bin:/bin");
+    let path_var = env
+        .get("PATH")
+        .map(String::as_str)
+        .unwrap_or("/usr/bin:/bin");
     for dir in path_var.split(':') {
         let candidate = Path::new(dir).join(name);
         if is_executable(&candidate) {

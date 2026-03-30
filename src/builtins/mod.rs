@@ -15,11 +15,22 @@ pub mod rm;
 pub mod set;
 pub mod unset;
 
-
 pub fn is_builtin(name: &str) -> bool {
     matches!(
         name,
-        "cat" | "cd" | "cp" | "echo" | "exit" | "export" | "ls" | "mkdir" | "mv" | "pwd" | "rm" | "set" | "unset"
+        "cat"
+            | "cd"
+            | "cp"
+            | "echo"
+            | "exit"
+            | "export"
+            | "ls"
+            | "mkdir"
+            | "mv"
+            | "pwd"
+            | "rm"
+            | "set"
+            | "unset"
     )
 }
 

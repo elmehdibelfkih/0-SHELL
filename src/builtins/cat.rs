@@ -11,11 +11,17 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
         return Ok(0);
     }
     for path in args {
-        let content = fs::read_to_string(path).map_err(|e| match e.kind() {
-            std::io::ErrorKind::PermissionDenied => ExecError::PermissionDenied(path.clone()),
-            _ => ExecError::Io(e),
-        })?;
-        io::stdout().write_all(content.as_bytes()).map_err(ExecError::Io)?;
+        match fs::read_to_string(path) {
+            Ok(content) => io::stdout().write_all(content.as_bytes()).map_err(ExecError::Io)?,
+            Err(e) => {
+                match e.kind() {
+                    std::io::ErrorKind::PermissionDenied => eprintln!("cat: {}: Permission denied", path),
+                    std::io::ErrorKind::NotFound         => eprintln!("cat: {}: No such file or directory", path),
+                    _                                    => eprintln!("cat: {}: {}", path, e),
+                }
+                return Ok(1);
+            }
+        }
     }
     Ok(0)
 }

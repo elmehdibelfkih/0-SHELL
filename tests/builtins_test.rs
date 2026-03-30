@@ -1,17 +1,24 @@
-use zero_shell::builtins;
-use zero_shell::util::env::Env;
-use zero_shell::error::ExecError;
 use std::fs;
 use tempfile::TempDir;
+use zero_shell::builtins;
+use zero_shell::error::ExecError;
+use zero_shell::util::env::Env;
 
-fn env() -> Env { Env::new() }
-fn args(v: &[&str]) -> Vec<String> { v.iter().map(|s| s.to_string()).collect() }
+fn env() -> Env {
+    Env::new()
+}
+fn args(v: &[&str]) -> Vec<String> {
+    v.iter().map(|s| s.to_string()).collect()
+}
 
 // ── echo ──────────────────────────────────────────────────────────────────────
 
 #[test]
 fn test_echo_basic() {
-    assert_eq!(builtins::echo::run(&args(&["hello", "world"]), &mut env()).unwrap(), 0);
+    assert_eq!(
+        builtins::echo::run(&args(&["hello", "world"]), &mut env()).unwrap(),
+        0
+    );
 }
 
 #[test]
@@ -28,7 +35,10 @@ fn test_pwd_ok() {
 
 #[test]
 fn test_pwd_too_many_args() {
-    assert_eq!(builtins::pwd::run(&args(&["extra"]), &mut env()).unwrap(), 1);
+    assert_eq!(
+        builtins::pwd::run(&args(&["extra"]), &mut env()).unwrap(),
+        1
+    );
 }
 
 // ── cd ────────────────────────────────────────────────────────────────────────
@@ -45,7 +55,10 @@ fn test_cd_nonexistent() {
 
 #[test]
 fn test_cd_too_many_args() {
-    assert_eq!(builtins::cd::run(&args(&["a", "b"]), &mut env()).unwrap(), 1);
+    assert_eq!(
+        builtins::cd::run(&args(&["a", "b"]), &mut env()).unwrap(),
+        1
+    );
 }
 
 #[test]
@@ -65,7 +78,10 @@ fn test_mkdir_and_rm() {
     assert_eq!(builtins::mkdir::run(&args(&[&dir]), &mut env()).unwrap(), 0);
     assert!(fs::metadata(&dir).unwrap().is_dir());
 
-    assert_eq!(builtins::rm::run(&args(&["-r", &dir]), &mut env()).unwrap(), 0);
+    assert_eq!(
+        builtins::rm::run(&args(&["-r", &dir]), &mut env()).unwrap(),
+        0
+    );
     assert!(fs::metadata(&dir).is_err());
 }
 
@@ -96,7 +112,11 @@ fn test_cp_file() {
     fs::write(&src, b"hello").unwrap();
 
     assert_eq!(
-        builtins::cp::run(&args(&[src.to_str().unwrap(), dst.to_str().unwrap()]), &mut env()).unwrap(),
+        builtins::cp::run(
+            &args(&[src.to_str().unwrap(), dst.to_str().unwrap()]),
+            &mut env()
+        )
+        .unwrap(),
         0
     );
     assert_eq!(fs::read_to_string(&dst).unwrap(), "hello");
@@ -110,7 +130,11 @@ fn test_mv_file() {
     fs::write(&src, b"world").unwrap();
 
     assert_eq!(
-        builtins::mv::run(&args(&[src.to_str().unwrap(), dst.to_str().unwrap()]), &mut env()).unwrap(),
+        builtins::mv::run(
+            &args(&[src.to_str().unwrap(), dst.to_str().unwrap()]),
+            &mut env()
+        )
+        .unwrap(),
         0
     );
     assert!(!src.exists());
@@ -124,9 +148,11 @@ fn test_cat_file() {
     let tmp = TempDir::new().unwrap();
     let f = tmp.path().join("f.txt");
     fs::write(&f, b"content").unwrap();
-    assert_eq!(builtins::cat::run(&args(&[f.to_str().unwrap()]), &mut env()).unwrap(), 0);
+    assert_eq!(
+        builtins::cat::run(&args(&[f.to_str().unwrap()]), &mut env()).unwrap(),
+        0
+    );
 }
-
 
 // ── exit ──────────────────────────────────────────────────────────────────────
 
@@ -147,7 +173,10 @@ fn test_exit_code() {
 #[test]
 fn test_export_set_unset() {
     let mut e = env();
-    assert_eq!(builtins::export::run(&args(&["MY_VAR=hello"]), &mut e).unwrap(), 0);
+    assert_eq!(
+        builtins::export::run(&args(&["MY_VAR=hello"]), &mut e).unwrap(),
+        0
+    );
     assert_eq!(e.get("MY_VAR").map(|s| s.as_str()), Some("hello"));
 
     assert_eq!(builtins::unset::run(&args(&["MY_VAR"]), &mut e).unwrap(), 0);

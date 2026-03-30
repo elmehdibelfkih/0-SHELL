@@ -55,7 +55,6 @@ impl Parser {
         }
     }
 
-
     pub(crate) fn parse_expression(&mut self, min_bp: u8) -> Result<Node, ParseError> {
         let token = self.advance();
         let mut left = grammar::nud(self, token)?;

@@ -11,6 +11,10 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
     let dest = Path::new(&args[args.len() - 1]);
     let sources = &args[..args.len() - 1];
     for src in sources {
+        if !Path::new(src).exists() {
+            eprintln!("cp: cannot stat '{}': No such file or directory", src);
+            return Ok(1);
+        }
         let target = if dest.is_dir() {
             let filename = Path::new(src).file_name()
                 .ok_or_else(|| ExecError::BadRedirection(src.clone()))?;
@@ -18,10 +22,14 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
         } else {
             dest.to_path_buf()
         };
-        fs::copy(src, &target).map_err(|e| match e.kind() {
-            std::io::ErrorKind::PermissionDenied => ExecError::PermissionDenied(src.clone()),
-            _ => ExecError::Io(e),
-        })?;
+        if let Err(e) = fs::copy(src, &target) {
+            match e.kind() {
+                std::io::ErrorKind::PermissionDenied => eprintln!("cp: cannot open '{}' for reading: Permission denied", src),
+                std::io::ErrorKind::NotFound         => eprintln!("cp: cannot stat '{}': No such file or directory", src),
+                _                                    => eprintln!("cp: {}: {}", src, e),
+            }
+            return Ok(1);
+        }
     }
     Ok(0)
 }

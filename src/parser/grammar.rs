@@ -1,8 +1,9 @@
-use crate::ast::node::{Assign, Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence};
+use crate::ast::node::{
+    Assign, Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence,
+};
 use crate::error::parse_error::ParseError;
 use crate::lexer::token::{Token, WordPart};
 use crate::parser::parser::Parser;
-
 
 pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
     match token {
@@ -52,12 +53,18 @@ pub fn nud(parser: &mut Parser, token: Token) -> Result<Node, ParseError> {
                 }
             }
 
-            Ok(Node::Command(Command { name, args, redirects }))
+            Ok(Node::Command(Command {
+                name,
+                args,
+                redirects,
+            }))
         }
 
         Token::LParen => {
             let body = parser.parse_expression(0)?;
-            parser.expect(&Token::RParen).map_err(|_| ParseError::UnclosedSubshell)?;
+            parser
+                .expect(&Token::RParen)
+                .map_err(|_| ParseError::UnclosedSubshell)?;
 
             let mut redirects: Vec<Redirection> = Vec::new();
             loop {
@@ -99,11 +106,18 @@ pub fn led(
                 other => vec![other],
             };
             commands.push(right);
-            Ok(Node::Pipeline(Pipeline { commands, background: false }))
+            Ok(Node::Pipeline(Pipeline {
+                commands,
+                background: false,
+            }))
         }
 
         Token::And | Token::Or => {
-            let op = if token == Token::And { LogicalOp::And } else { LogicalOp::Or };
+            let op = if token == Token::And {
+                LogicalOp::And
+            } else {
+                LogicalOp::Or
+            };
             let right = parser.parse_expression(right_bp)?;
             Ok(Node::Logical(Logical {
                 left: Box::new(left),
@@ -120,7 +134,14 @@ pub fn led(
             };
             if is_bg {
                 if let Some(last) = commands.last_mut() {
-                    let node = std::mem::replace(last, Node::Command(Command { name: vec![], args: vec![], redirects: vec![] }));
+                    let node = std::mem::replace(
+                        last,
+                        Node::Command(Command {
+                            name: vec![],
+                            args: vec![],
+                            redirects: vec![],
+                        }),
+                    );
                     *last = Node::Pipeline(Pipeline {
                         commands: match node {
                             Node::Pipeline(p) => p.commands,
@@ -152,23 +173,22 @@ pub fn led(
     }
 }
 
-
 fn parse_redirection(
     parser: &mut Parser,
     fd: Option<u32>,
     op: Token,
 ) -> Result<Redirection, ParseError> {
     let kind = match op {
-        Token::RedirectIn      => RedirType::In,
-        Token::RedirectOut     => RedirType::Out,
-        Token::RedirectAppend  => RedirType::Append,
+        Token::RedirectIn => RedirType::In,
+        Token::RedirectOut => RedirType::Out,
+        Token::RedirectAppend => RedirType::Append,
         Token::RedirectHereDoc => RedirType::HereDoc,
-        _                      => return Err(ParseError::InvalidRedirection),
+        _ => return Err(ParseError::InvalidRedirection),
     };
 
     let target = match parser.advance() {
         Token::Word(parts) => parts,
-        _                  => return Err(ParseError::InvalidRedirection),
+        _ => return Err(ParseError::InvalidRedirection),
     };
 
     Ok(Redirection { fd, kind, target })

@@ -23,9 +23,7 @@ impl Executor {
                 env.set(&a.name, value);
                 Ok(0)
             }
-            Node::Command(cmd) => {
-                self.execute_command(&cmd.name, &cmd.args, &cmd.redirects, env)
-            }
+            Node::Command(cmd) => self.execute_command(&cmd.name, &cmd.args, &cmd.redirects, env),
             Node::Logical(l) => execute_logical(self, l, env),
             Node::Sequence(s) => execute_sequence(self, s, env),
             Node::Pipeline(p) => execute_pipeline(self, p, env),
@@ -55,11 +53,7 @@ impl Executor {
         result
     }
 
-    pub fn exec_in_child(
-        name: &str,
-        args: &[String],
-        env: &Env,
-    ) -> ! {
+    pub fn exec_in_child(name: &str, args: &[String], env: &Env) -> ! {
         let resolved = match resolve_command(name, env) {
             Some(p) => p,
             None => {
@@ -116,5 +110,3 @@ impl Executor {
         }
     }
 }
-
-

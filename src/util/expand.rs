@@ -36,7 +36,11 @@ fn expand_vars(s: &str, env: &Env) -> String {
             Some(&c) if c.is_alphanumeric() || c == '_' => {
                 chars.next();
                 let name: String = std::iter::once(c)
-                    .chain(chars.by_ref().take_while(|&c| c.is_alphanumeric() || c == '_'))
+                    .chain(
+                        chars
+                            .by_ref()
+                            .take_while(|&c| c.is_alphanumeric() || c == '_'),
+                    )
                     .collect();
                 result.push_str(&resolve(&name, env));
             }
@@ -60,6 +64,6 @@ fn resolve(name: &str, env: &Env) -> String {
         "?" => env.get_exit_code().to_string(),
         "$" => std::process::id().to_string(),
         "0" => "0-shell".to_string(),
-        _   => env.get(name).map(String::as_str).unwrap_or("").to_string(),
+        _ => env.get(name).map(String::as_str).unwrap_or("").to_string(),
     }
 }

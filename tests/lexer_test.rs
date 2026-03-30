@@ -61,7 +61,10 @@ fn test_assign_empty_value() {
     let mut lexer = Lexer::new("FOO=");
     assert_eq!(
         lexer.next_token(),
-        Token::Assign { name: "FOO".into(), value: vec![] }
+        Token::Assign {
+            name: "FOO".into(),
+            value: vec![]
+        }
     );
 }
 
@@ -74,7 +77,11 @@ fn test_assign_value_with_variable() {
     if let Token::Assign { name, value } = tok {
         assert_eq!(name, "PATH");
         // value must contain Variable("HOME") and the trailing literal
-        assert!(value.iter().any(|p| p == &WordPart::Variable("HOME".into())));
+        assert!(
+            value
+                .iter()
+                .any(|p| p == &WordPart::Variable("HOME".into()))
+        );
     } else {
         panic!("expected Token::Assign, got {:?}", tok);
     }

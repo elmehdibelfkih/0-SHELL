@@ -6,7 +6,15 @@ pub fn run(args: &[String], _env: &mut Env) -> Result<i32, ExecError> {
         eprintln!("pwd: too many arguments");
         return Ok(1);
     }
-    let path = std::env::current_dir().map_err(ExecError::Io)?;
-    println!("{}", path.display());
-    Ok(0)
+    match std::env::current_dir() {
+        Ok(path) => { println!("{}", path.display()); Ok(0) }
+        Err(e) => {
+            match e.kind() {
+                std::io::ErrorKind::PermissionDenied => eprintln!("pwd: Permission denied"),
+                std::io::ErrorKind::NotFound         => eprintln!("pwd: current directory has been deleted"),
+                _                                    => eprintln!("pwd: {}", e),
+            }
+            Ok(1)
+        }
+    }
 }

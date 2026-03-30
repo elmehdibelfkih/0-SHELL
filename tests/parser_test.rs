@@ -1,4 +1,6 @@
-use zero_shell::ast::node::{Assign, Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence, Subshell};
+use zero_shell::ast::node::{
+    Assign, Command, Logical, LogicalOp, Node, Pipeline, RedirType, Redirection, Sequence, Subshell,
+};
 use zero_shell::lexer::token::WordPart;
 use zero_shell::parser::parser::Parser;
 
@@ -133,8 +135,16 @@ fn test_multiple_redirections() {
             name: lit("cmd"),
             args: vec![],
             redirects: vec![
-                Redirection { fd: None, kind: RedirType::In,  target: lit("in.txt") },
-                Redirection { fd: None, kind: RedirType::Out, target: lit("out.txt") },
+                Redirection {
+                    fd: None,
+                    kind: RedirType::In,
+                    target: lit("in.txt")
+                },
+                Redirection {
+                    fd: None,
+                    kind: RedirType::Out,
+                    target: lit("out.txt")
+                },
             ],
         })
     );
@@ -363,7 +373,10 @@ fn test_background_binds_tighter_than_sequence() {
         Node::Sequence(Sequence {
             commands: vec![
                 cmd("a", &[]),
-                Node::Pipeline(Pipeline { commands: vec![cmd("b", &[])], background: true }),
+                Node::Pipeline(Pipeline {
+                    commands: vec![cmd("b", &[])],
+                    background: true
+                }),
                 cmd("c", &[]),
             ],
         })
@@ -399,13 +412,11 @@ fn test_background_only_grabs_preceding_andor() {
                     background: false,
                 }),
                 Node::Pipeline(Pipeline {
-                    commands: vec![
-                        Node::Logical(Logical {
-                            left: Box::new(cmd("fes", &[])),
-                            op: LogicalOp::And,
-                            right: Box::new(cmd("howa", &[])),
-                        }),
-                    ],
+                    commands: vec![Node::Logical(Logical {
+                        left: Box::new(cmd("fes", &[])),
+                        op: LogicalOp::And,
+                        right: Box::new(cmd("howa", &[])),
+                    }),],
                     background: true,
                 }),
                 cmd("l3id", &[]),
@@ -424,7 +435,10 @@ fn test_background_then_sequence() {
         parse("a & b ; c"),
         Node::Sequence(Sequence {
             commands: vec![
-                Node::Pipeline(Pipeline { commands: vec![cmd("a", &[])], background: true }),
+                Node::Pipeline(Pipeline {
+                    commands: vec![cmd("a", &[])],
+                    background: true
+                }),
                 cmd("b", &[]),
                 cmd("c", &[]),
             ],
@@ -558,11 +572,11 @@ fn test_logical_chain_and_or() {
         parse("a && b || c"),
         Node::Logical(Logical {
             left: Box::new(Node::Logical(Logical {
-                left:  Box::new(cmd("a", &[])),
-                op:    LogicalOp::And,
+                left: Box::new(cmd("a", &[])),
+                op: LogicalOp::And,
                 right: Box::new(cmd("b", &[])),
             })),
-            op:    LogicalOp::Or,
+            op: LogicalOp::Or,
             right: Box::new(cmd("c", &[])),
         })
     );
@@ -615,16 +629,14 @@ fn test_subshell_background() {
     assert_eq!(
         parse("(ls | grep foo) &"),
         Node::Pipeline(Pipeline {
-            commands: vec![
-                Node::Subshell(Subshell {
-                    body: Box::new(Node::Pipeline(Pipeline {
-                        commands: vec![cmd("ls", &[]), cmd("grep", &["foo"])],
-                        background: false,
-                    })),
-                    redirects: vec![],
+            commands: vec![Node::Subshell(Subshell {
+                body: Box::new(Node::Pipeline(Pipeline {
+                    commands: vec![cmd("ls", &[]), cmd("grep", &["foo"])],
                     background: false,
-                }),
-            ],
+                })),
+                redirects: vec![],
+                background: false,
+            }),],
             background: true,
         })
     );
@@ -639,8 +651,8 @@ fn test_subshell_in_pipeline() {
             commands: vec![
                 Node::Subshell(Subshell {
                     body: Box::new(Node::Logical(Logical {
-                        left:  Box::new(cmd("cd", &["/tmp"])),
-                        op:    LogicalOp::And,
+                        left: Box::new(cmd("cd", &["/tmp"])),
+                        op: LogicalOp::And,
                         right: Box::new(cmd("ls", &[])),
                     })),
                     redirects: vec![],
@@ -708,7 +720,10 @@ fn test_assign_simple() {
 fn test_assign_empty_value() {
     assert_eq!(
         parse("FOO="),
-        Node::Assign(Assign { name: "FOO".into(), value: vec![] })
+        Node::Assign(Assign {
+            name: "FOO".into(),
+            value: vec![]
+        })
     );
 }
 

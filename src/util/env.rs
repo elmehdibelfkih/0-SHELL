@@ -3,7 +3,7 @@ use std::env;
 
 pub struct Env {
     exported: HashMap<String, String>,
-    local:    HashMap<String, String>,
+    local: HashMap<String, String>,
     exit_code: i32,
 }
 
@@ -21,7 +21,11 @@ impl Env {
             exported.insert("PWD".to_string(), pwd.display().to_string());
         }
 
-        Self { exported, local: HashMap::new(), exit_code: 0 }
+        Self {
+            exported,
+            local: HashMap::new(),
+            exit_code: 0,
+        }
     }
 
     /// Set a shell-local variable (not visible to child processes).
@@ -60,7 +64,8 @@ impl Env {
 
     /// Returns both maps merged (local wins). Used by `set` builtin to list all vars.
     pub fn get_all(&self) -> HashMap<&str, &str> {
-        let mut all: HashMap<&str, &str> = self.exported
+        let mut all: HashMap<&str, &str> = self
+            .exported
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
             .collect();

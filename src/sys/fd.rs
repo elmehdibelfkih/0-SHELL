@@ -15,7 +15,6 @@ pub fn dup2(old_fd: i32, new_fd: i32) -> io::Result<()> {
     Ok(())
 }
 
-
 pub fn close(fd: i32) -> io::Result<()> {
     if unsafe { libc::close(fd) } == -1 {
         return Err(io::Error::last_os_error());
