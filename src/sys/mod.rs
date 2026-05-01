@@ -8,5 +8,6 @@ pub mod wait;
 pub use fd::{close, dup, dup2};
 pub use pipe::pipe;
 pub use process::{Pid, execve, fork};
+pub use signal::{getpid, ignore_signal, kill, restore_default_signal, setpgid, tcsetpgrp};
 pub use terminal::Terminal;
-pub use wait::waitpid;
+pub use wait::{WaitStatus, waitpid, waitpid_nohang, waitpid_status};

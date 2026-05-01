@@ -4,6 +4,7 @@ use crate::exec::executor::Executor;
 use crate::job::JobControl;
 use crate::parser::parser::Parser;
 use crate::repl::Repl;
+use crate::signal::handler::SignalManager;
 use crate::sys::Terminal;
 use crate::util::env::Env;
 use atty::Stream;
@@ -28,6 +29,9 @@ impl Shell {
             Self::source_rc_file(&mut env, &config_file)?;
         }
 
+        // Shell ignores job-control signals; children restore defaults
+        SignalManager::setup_shell_signals()?;
+
         let terminal = if atty::is(Stream::Stdin) {
             Some(Terminal::new()?)
         } else {
@@ -36,18 +40,11 @@ impl Shell {
         let repl = Repl::new(&env);
         let job_control = JobControl::new();
 
-        Ok(Shell {
-            terminal,
-            repl,
-            job_control,
-            env,
-            executor: Executor::new(),
-        })
+        Ok(Shell { terminal, repl, job_control, env, executor: Executor::new() })
     }
 
     fn source_rc_file(env: &mut Env, path: &Path) -> Result<(), ShellError> {
         let file = File::open(path)?;
-
         let reader = BufReader::new(file);
         for line in reader.lines() {
             if let Ok(line) = line {
@@ -70,6 +67,9 @@ impl Shell {
             terminal.enable_raw_mode()?;
 
             loop {
+                // Reap any finished background jobs before showing prompt
+                self.executor.reap_background_jobs(&mut self.job_control);
+
                 let line = match self.repl.next_line(&mut self.env)? {
                     Some(line) => line,
                     None => break,
@@ -82,7 +82,10 @@ impl Shell {
                 match Parser::new(&line).parse() {
                     Ok(node) => {
                         terminal.restore().ok();
-                        let result = self.executor.execute(&node, &mut self.env);
+                        // println!("{:?}",node);
+                        let result =
+                            self.executor.execute(&node, &mut self.env, &mut self.job_control);
+
                         terminal.enable_raw_mode().ok();
                         match result {
                             Ok(code) => self.env.set_exit_code(code),
@@ -111,17 +114,19 @@ impl Shell {
                 }
 
                 match Parser::new(line.trim()).parse() {
-                    Ok(node) => match self.executor.execute(&node, &mut self.env) {
-                        Ok(code) => self.env.set_exit_code(code),
-                        Err(ExecError::ExitShell(code)) => {
-                            self.env.set_exit_code(code);
-                            break;
+                    Ok(node) => {
+                        match self.executor.execute(&node, &mut self.env, &mut self.job_control) {
+                            Ok(code) => self.env.set_exit_code(code),
+                            Err(ExecError::ExitShell(code)) => {
+                                self.env.set_exit_code(code);
+                                break;
+                            }
+                            Err(e) => {
+                                eprintln!("{}", e);
+                                self.env.set_exit_code(1);
+                            }
                         }
-                        Err(e) => {
-                            eprintln!("{}", e);
-                            self.env.set_exit_code(1);
-                        }
-                    },
+                    }
                     Err(e) => {
                         eprintln!("parse error: {}", e);
                         self.env.set_exit_code(1);

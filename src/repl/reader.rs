@@ -117,6 +117,13 @@ impl LineReader {
                     env.set_exit_code(error::exit_status::TERMINATED_BY_CTRL_C);
                     return Ok(Some(String::new()));
                 }
+                26 => {
+                    // Ctrl-Z: send SIGTSTP to the foreground process group
+                    unsafe { libc::kill(0, libc::SIGTSTP) };
+                    io::stdout().write_all(b"\n")?;
+                    io::stdout().flush()?;
+                    return Ok(Some(String::new()));
+                }
                 4 => {
                     // Ctrl-D
                     if self.buffer.is_empty() {

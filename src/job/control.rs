@@ -1,11 +1,14 @@
+use crate::job::job::JobManager;
+use crate::sys::process::Pid;
+
 pub struct JobControl {
-    // TODO: Add fields for job management
+    pub manager: JobManager,
+    pub shell_pgid: Pid,
 }
 
 impl JobControl {
     pub fn new() -> Self {
-        Self {
-            // TODO
-        }
+        let shell_pgid = unsafe { libc::getpgrp() };
+        Self { manager: JobManager::new(), shell_pgid }
     }
 }
